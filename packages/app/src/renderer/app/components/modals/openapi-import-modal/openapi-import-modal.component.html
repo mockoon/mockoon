@@ -161,8 +161,9 @@
                       >
                         {{
                           previewPlan.routesToAdd[routeIndex].method | uppercase
-                        }} </span
-                      >/{{ previewPlan.routesToAdd[routeIndex].endpoint }}
+                        }} </span>/{{
+                        previewPlan.routesToAdd[routeIndex].endpoint
+                      }}
                     </li>
                   }
                 </ul>
@@ -182,8 +183,9 @@
                           routeEntry.method | lowercase
                         }} me-1"
                       >
-                        {{ routeEntry.method | uppercase }} </span
-                      >/{{ routeEntry.endpoint }}
+                        {{ routeEntry.method | uppercase }} </span>/{{
+                        routeEntry.endpoint
+                      }}
                       <ul class="ps-3 mb-0">
                         @for (
                           response of routeEntry.newResponses;
