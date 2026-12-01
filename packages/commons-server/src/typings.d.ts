@@ -15,7 +15,7 @@ declare namespace Express {
   }
 }
 
-declare module 'http' {
+declare module 'node:http' {
   export interface Server {
     kill: (callback: () => void) => void;
   }
@@ -34,7 +34,7 @@ declare module 'http' {
   }
 }
 
-declare module 'https' {
+declare module 'node:https' {
   export interface Server {
     kill: (callback: () => void) => void;
   }

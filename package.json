@@ -78,30 +78,30 @@
   ],
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@stylistic/eslint-plugin": "5.10.0",
-    "@types/node": "24.19.2",
-    "concurrently": "10.0.6",
-    "eslint": "10.14.0",
-    "eslint-config-prettier": "10.1.8",
+    "@stylistic/eslint-plugin": "6.0.1",
+    "@types/node": "26.6.11",
+    "concurrently": "10.0.7",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
     "eslint-plugin-prettier": "5.5.7",
-    "glob": "14.0.6",
+    "glob": "15.0.0",
     "glob-bin": "1.1.0",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "prettier-plugin-organize-imports": "4.3.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2"
+    "typescript-eslint": "8.74.0"
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,
     "electron-winstaller@5.4.0": true,
-    "msgpackr-extract@3.0.4": true,
     "unrs-resolver@1.12.2": true,
     "protobufjs@7.6.6": true,
     "@firebase/util@1.15.3": true,
     "esbuild@0.28.2": true,
-    "lmdb@3.5.6": true,
+    "msgpackr-extract@3.0.7": true,
     "edgedriver@8.0.0": true,
-    "geckodriver@8.0.0": true
+    "geckodriver@8.0.0": true,
+    "lmdb@3.5.9": true
   }
 }
