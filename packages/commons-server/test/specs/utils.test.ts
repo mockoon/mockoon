@@ -273,6 +273,14 @@ describe('Utils', () => {
 
       strictEqual(fullTextSearch(object, query), false);
     });
+
+    it('should match regex punctuation literally', () => {
+      const object = { name: '[draft] a.b', note: 'axb' };
+
+      strictEqual(fullTextSearch(object, '[draft'), true);
+      strictEqual(fullTextSearch(object, 'a.b'), true);
+      strictEqual(fullTextSearch({ note: 'axb' }, 'a.b'), false);
+    });
   });
 
   describe('isSafeJSONPath', () => {

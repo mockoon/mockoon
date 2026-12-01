@@ -174,6 +174,22 @@ describe('Filters', () => {
 
       deepStrictEqual(parseFilters(queryParams), expected);
     });
+
+    it('should parse repeated filter values as an array and ignore non-string entries', () => {
+      const queryParams = {
+        name_like: ['peter', 'john'],
+        role_eq: ['admin', { nested: 'ignored' } as any],
+        age_eq: { value: '18' },
+        city_start: 'ny'
+      };
+      const expected: FilterData[] = [
+        { path: 'name', filter: 'like', value: ['peter', 'john'] },
+        { path: 'role', filter: 'eq', value: 'admin' },
+        { path: 'city', filter: 'start', value: 'ny' }
+      ];
+
+      deepStrictEqual(parseFilters(queryParams), expected);
+    });
   });
 
   describe('applyFilter', () => {
@@ -318,6 +334,30 @@ describe('Filters', () => {
       };
 
       strictEqual(applyFilter(data, filterData), false);
+    });
+
+    it('should apply array filter values with OR semantics', () => {
+      const filterData: FilterData = {
+        path: 'id',
+        filter: 'eq',
+        value: ['123', '456']
+      };
+
+      strictEqual(applyFilter({ id: 123 }, filterData), true);
+      strictEqual(applyFilter({ id: 456 }, filterData), true);
+      strictEqual(applyFilter({ id: 789 }, filterData), false);
+    });
+
+    it('should apply array filter values with AND semantics for "ne"', () => {
+      const filterData: FilterData = {
+        path: 'status',
+        filter: 'ne',
+        value: ['pending', 'failed']
+      };
+
+      strictEqual(applyFilter({ status: 'pending' }, filterData), false);
+      strictEqual(applyFilter({ status: 'failed' }, filterData), false);
+      strictEqual(applyFilter({ status: 'success' }, filterData), true);
     });
   });
 
@@ -527,9 +567,12 @@ describe('Filters', () => {
         strictEqual(FILTERS.like('peter', 'o'), false);
       });
 
-      it('should match a regex', () => {
-        strictEqual(FILTERS.like('peter', 'p.*r'), true);
-        strictEqual(FILTERS.like('1', '^(1|2|3)$'), true);
+      it('should match regex metacharacters literally', () => {
+        strictEqual(FILTERS.like('peter', 'p.*r'), false);
+        strictEqual(FILTERS.like('p.*r', 'p.*r'), true);
+        strictEqual(FILTERS.like('1', '^(1|2|3)$'), false);
+        strictEqual(FILTERS.like('[draft] a.b', '[draft'), true);
+        strictEqual(FILTERS.like('axb', 'a.b'), false);
       });
     });
 
@@ -550,9 +593,12 @@ describe('Filters', () => {
         strictEqual(FILTERS.start('peter', 'e'), false);
       });
 
-      it('should match a regex', () => {
-        strictEqual(FILTERS.like('peter', 'p.*r'), true);
-        strictEqual(FILTERS.like('1', '(1|2|3)$'), true);
+      it('should match regex metacharacters literally', () => {
+        strictEqual(FILTERS.start('peter', 'p.*r'), false);
+        strictEqual(FILTERS.start('p.*r123', 'p.*r'), true);
+        strictEqual(FILTERS.start('1', '(1|2|3)$'), false);
+        strictEqual(FILTERS.start('[draft] a.b', '[draft'), true);
+        strictEqual(FILTERS.start('axb', 'a.b'), false);
       });
     });
 
@@ -573,9 +619,12 @@ describe('Filters', () => {
         strictEqual(FILTERS.end('peter', 'e'), false);
       });
 
-      it('should match a regex', () => {
-        strictEqual(FILTERS.like('peter', 'p.*r'), true);
-        strictEqual(FILTERS.like('1', '^(1|2|3)'), true);
+      it('should match regex metacharacters literally', () => {
+        strictEqual(FILTERS.end('peter', 'p.*r'), false);
+        strictEqual(FILTERS.end('123p.*r', 'p.*r'), true);
+        strictEqual(FILTERS.end('1', '^(1|2|3)'), false);
+        strictEqual(FILTERS.end('a.b [draft', '[draft'), true);
+        strictEqual(FILTERS.end('axb', 'a.b'), false);
       });
     });
   });

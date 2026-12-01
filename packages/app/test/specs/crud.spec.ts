@@ -1739,8 +1739,8 @@ const jsonArrayTestGroups: HttpCall[][] = [
   ],
   [
     {
-      description: 'Filter - like operator (regex)',
-      path: '/search?id_like=^(1|4|7)$',
+      description: 'Filter - repeated operator (OR)',
+      path: '/search?id_eq=1&id_eq=4&id_eq=7',
       method: 'GET',
       testedResponse: {
         status: 200,
