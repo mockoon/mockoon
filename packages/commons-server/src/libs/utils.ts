@@ -503,6 +503,16 @@ export const escapeRegExp = (text: string) => {
   return text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 };
 
+const matchFullTextSearch = (object: unknown, regex: RegExp): boolean => {
+  if (typeof object === 'object' || typeof object === 'boolean') {
+    return Object.values(object ?? []).some((value) =>
+      matchFullTextSearch(value, regex)
+    );
+  }
+
+  return regex.test(String(object));
+};
+
 /**
  * Perform a full text search on an object. The object can be any valid JSON type
  *
@@ -511,13 +521,13 @@ export const escapeRegExp = (text: string) => {
  * @returns
  */
 export const fullTextSearch = (object: unknown, query: string): boolean => {
-  if (typeof object === 'object' || typeof object === 'boolean') {
-    return Object.values(object ?? []).some((value) =>
-      fullTextSearch(value, query)
-    );
+  if (typeof query !== 'string') {
+    return false;
   }
 
-  return new RegExp(escapeRegExp(query), 'i').test(String(object));
+  const regex = new RegExp(escapeRegExp(query), 'i');
+
+  return matchFullTextSearch(object, regex);
 };
 
 /**
