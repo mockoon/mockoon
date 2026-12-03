@@ -6,6 +6,7 @@ import {
   BodyTypes,
   Header,
   Methods,
+  ResponseMode,
   Route,
   RouteResponse,
   RouteType
@@ -48,15 +49,15 @@ export class OpenApiConverter {
   public async convertFromOpenAPI(
     spec: string,
     port?: number,
-    options: { disableExternalRefs?: boolean } = {}
+    options: { disableExternalRefs?: boolean; useExamples?: boolean } = {}
   ): Promise<Environment | null> {
     const parsedSpec = this.parseJsonOrYaml(spec);
     const schema = await this.dereference(parsedSpec, options);
 
     if (this.isSwagger(schema)) {
-      return this.convertFromSwagger(schema, port);
+      return this.convertFromSwagger(schema, port, options.useExamples);
     } else if (this.isOpenAPIV3(schema)) {
-      return this.convertFromOpenAPIV3(schema, port);
+      return this.convertFromOpenAPIV3(schema, port, options.useExamples);
     }
 
     throw new Error('Not a valid Swagger/OpenAPI specification');
@@ -463,7 +464,8 @@ export class OpenApiConverter {
    */
   private convertFromSwagger(
     parsedAPI: OpenAPIV2.Document,
-    port?: number
+    port?: number,
+    useExamples = false
   ): Environment {
     const newEnvironment = BuildEnvironment({
       hasContentTypeHeader: false,
@@ -483,7 +485,11 @@ export class OpenApiConverter {
 
     newEnvironment.name = parsedAPI.info.title || 'Swagger import';
 
-    newEnvironment.routes = this.createRoutes(parsedAPI, 'SWAGGER');
+    newEnvironment.routes = this.createRoutes(
+      parsedAPI,
+      'SWAGGER',
+      useExamples
+    );
 
     newEnvironment.rootChildren = newEnvironment.routes.map((route) => ({
       type: 'route',
@@ -500,7 +506,8 @@ export class OpenApiConverter {
    */
   private convertFromOpenAPIV3(
     parsedAPI: OpenAPIV3.Document,
-    port?: number
+    port?: number,
+    useExamples = false
   ): Environment {
     const newEnvironment = BuildEnvironment({
       hasContentTypeHeader: false,
@@ -530,7 +537,11 @@ export class OpenApiConverter {
 
     newEnvironment.name = parsedAPI.info.title || 'OpenAPI import';
 
-    newEnvironment.routes = this.createRoutes(parsedAPI, 'OPENAPI_V3');
+    newEnvironment.routes = this.createRoutes(
+      parsedAPI,
+      'OPENAPI_V3',
+      useExamples
+    );
 
     newEnvironment.rootChildren = newEnvironment.routes.map((route) => ({
       type: 'route',
@@ -548,15 +559,18 @@ export class OpenApiConverter {
    */
   private createRoutes(
     parsedAPI: OpenAPIV2.Document,
-    version: 'SWAGGER'
+    version: 'SWAGGER',
+    useExamples: boolean
   ): Route[];
   private createRoutes(
     parsedAPI: OpenAPIV3.Document,
-    version: 'OPENAPI_V3'
+    version: 'OPENAPI_V3',
+    useExamples: boolean
   ): Route[];
   private createRoutes(
     parsedAPI: OpenAPIV2.Document & OpenAPIV3.Document,
-    version: 'SWAGGER' | 'OPENAPI_V3'
+    version: 'SWAGGER' | 'OPENAPI_V3',
+    useExamples: boolean
   ): Route[] {
     const routes: Route[] = [];
 
@@ -567,6 +581,8 @@ export class OpenApiConverter {
 
         if (routeMethod in Methods) {
           const routeResponses: RouteResponse[] = [];
+          let hasExampleResponses = false;
+          let hasGeneratedResponses = false;
 
           Object.keys(parsedRoute.responses).forEach((responseStatus) => {
             const statusCode = parseInt(responseStatus, 10);
@@ -619,21 +635,25 @@ export class OpenApiConverter {
                 routeResponse.headers
               );
 
-              routeResponses.push(
-                this.buildResponse(
-                  schema ? this.generateSchema(schema) : undefined,
-                  routeResponse.description || '',
-                  responseStatus === 'default' ? 200 : statusCode,
-                  headers
-                )
-              );
+              const parsedExamples = examples
+                ? this.parseOpenAPIExamples(examples, version)
+                : [];
 
-              // add response based on examples
-              if (examples) {
-                const routeResponseExamples = this.parseOpenAPIExamples(
-                  examples,
-                  version
-                ).map((example) =>
+              // Keep a schema/empty fallback unless examples replace it.
+              if (!parsedExamples.length || (schema && !useExamples)) {
+                routeResponses.push(
+                  this.buildResponse(
+                    schema ? this.generateSchema(schema) : undefined,
+                    routeResponse.description || '',
+                    responseStatus === 'default' ? 200 : statusCode,
+                    headers
+                  )
+                );
+                hasGeneratedResponses = true;
+              }
+
+              if (parsedExamples.length) {
+                const routeResponseExamples = parsedExamples.map((example) =>
                   this.buildResponse(
                     example.body,
                     example.label,
@@ -642,6 +662,7 @@ export class OpenApiConverter {
                   )
                 );
                 routeResponses.push(...routeResponseExamples);
+                hasExampleResponses = true;
               }
             }
           });
@@ -665,7 +686,12 @@ export class OpenApiConverter {
             endpoint: RemoveLeadingSlash(
               this.routeParametersReplace(routePath)
             ),
-            responses: routeResponses
+            responses: routeResponses,
+            // RANDOM applies to every response in this route, across statuses.
+            responseMode:
+              hasExampleResponses && (useExamples || !hasGeneratedResponses)
+                ? ResponseMode.RANDOM
+                : null
           };
 
           routes.push(newRoute);
