@@ -43,7 +43,7 @@ export const SharedConfig = (options: {
     maxPromptLength: 500,
     defaultMaxLogsPerEnvironment: defaultMaxTransactionLogs,
     maxLogsPerEnvironmentLimit: 1_000,
-    defaultMainMenuSize: 100,
+    defaultMainMenuSize: 150,
     defaultSecondaryMenuSize: 200,
     storageSaveDelay: 1000, // ms
     fileReWatchDelay: 3000, // ms

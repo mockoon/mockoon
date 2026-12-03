@@ -15,6 +15,7 @@
 @let instanceUrls = instanceUrls$ | async;
 @let dragEnabled = dragEnabled$ | async;
 @let workspaceMenu = workspaceMenu$ | async;
+@let remoteBanner = remoteBanner$ | async;
 
 <div class="environments-menu d-flex flex-column h-100">
   @for (
@@ -49,33 +50,18 @@
               type="button"
               class="btn btn-link btn-icon btn-sm p-0"
               [class]="{
-                'text-danger':
-                  (!user || user.plan === 'FREE' || !sync.status) &&
-                  environments.cloud.length > 0,
-                'text-warning':
-                  (!user || user.plan === 'FREE' || !sync.status) &&
-                  environments.cloud.length === 0,
                 'cursor-pointer': !user || user.plan === 'FREE' || !sync.status,
                 'cursor-default': user && user.plan !== 'FREE' && sync.status
               }"
               (click)="cloudReconnect()"
             >
               <ng-template #cloudIconTooltip>
-                @if (!sync.status) {
-                  @if (sync.offlineReason) {
-                    Disconnected: {{ offlineReasonsLabels[sync.offlineReason] }}
-                  } @else if (!user) {
-                    Disconnected: not logged in
-                  } @else if (user.plan === 'FREE') {
-                    Disconnected: free plan
-                  } @else {
-                    Disconnected: please check your internet connection and your
-                    credentials. Click to try to reconnect.
-                  }
-                } @else {
+                @if (user && user.plan !== 'FREE' && sync.status) {
                   Connected: quota {{ environments.cloud.length }}/{{
                     user?.cloudSyncItemsQuota
                   }}
+                } @else {
+                  Reconnect
                 }
               </ng-template>
               <app-svg
@@ -143,6 +129,21 @@
 
       <div class="flex-fill overflow-hidden" [ngbCollapse]="category.collapsed">
         <div class="d-flex flex-column h-100 overflow-hidden">
+          @if (
+            category.id === 'cloud' &&
+            remoteBanner &&
+            (isCloudEnabled || environments.cloud.length > 0)
+          ) {
+            <div
+              class="cloud-offline-banner flex-shrink-0 px-2 py-2 text-warning"
+              role="status"
+            >
+              <small class="text-break">
+                <app-svg icon="warning" size="14" class="me-1" />
+                {{ remoteBanner }}
+              </small>
+            </div>
+          }
           @if (category.id === 'cloud' && workspaceMenu.multiple) {
             <div class="d-flex flex-shrink-0 gap-1 p-2 text-truncate">
               <div class="w-50" ngbDropdown #dropdownElement>

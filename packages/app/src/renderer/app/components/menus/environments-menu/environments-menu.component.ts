@@ -29,10 +29,14 @@ import {
 } from '@ng-bootstrap/ng-bootstrap';
 import { BehaviorSubject, Observable, combineLatest, merge, of } from 'rxjs';
 import {
+  auditTime,
+  delay,
   distinctUntilChanged,
   distinctUntilKeyChanged,
   filter,
   map,
+  startWith,
+  switchMap,
   tap
 } from 'rxjs/operators';
 import { TimedBoolean } from 'src/renderer/app/classes/timed-boolean';
@@ -123,6 +127,54 @@ export class EnvironmentsMenuComponent {
   public logsRecording$ = this.eventsService.logsRecording$;
   public user$ = this.store.select('user');
   public sync$ = this.store.select('sync');
+  public remoteBanner$ = combineLatest([
+    this.user$,
+    this.sync$,
+    this.store.select('workspaces'),
+    this.settingsService.selectIsSelfHosted()
+  ]).pipe(
+    map(([user, sync, workspaces, isSelfHosted]) => {
+      if (!user || user.plan === 'FREE' || !sync.status) {
+        const reason = sync.offlineReason
+          ? this.offlineReasonsLabels[sync.offlineReason]
+          : !user
+            ? 'not logged in.'
+            : user.plan === 'FREE'
+              ? 'free plan.'
+              : 'please check your internet connection and credentials.';
+
+        return {
+          message: `Disconnected: ${reason}`,
+          lastDisconnectedAt: sync.lastDisconnectedAt
+        };
+      }
+
+      return {
+        message:
+          isSelfHosted && workspaces.length === 0
+            ? 'You do not have access to any workspace. Ask your team owner to add you to one.'
+            : null,
+        lastDisconnectedAt: null
+      };
+    }),
+    distinctUntilChanged(
+      (previous, current) =>
+        previous.message === current.message &&
+        previous.lastDisconnectedAt === current.lastDisconnectedAt
+    ),
+    auditTime(0),
+    switchMap(({ message, lastDisconnectedAt }) => {
+      if (!message) {
+        return of(null);
+      }
+
+      const elapsed =
+        lastDisconnectedAt === null ? 0 : Date.now() - lastDisconnectedAt;
+
+      return of(message).pipe(delay(Math.max(0, 6000 - elapsed)));
+    }),
+    startWith(null)
+  );
   public categories$: Observable<typeof this.categories>;
   public proPlansURL = Config.proPlansURL;
   public isCloudEnabled$: Observable<boolean>;
@@ -434,7 +486,8 @@ export class EnvironmentsMenuComponent {
   ];
   public localDropdownMenuItems$: Observable<DropdownMenuElement[]>;
   public offlineReasonsLabels = {
-    [SyncErrors.TOO_MANY_DEVICES]: 'too many devices connected.',
+    [SyncErrors.TOO_MANY_DEVICES]:
+      'too many devices connected. Close another web or desktop session and try reconnecting.',
     [SyncErrors.VERSION_TOO_OLD]:
       'your Mockoon version is too old, please update.',
     [SyncDisconnectReasons.ROOM_INCOMPATIBLE_VERSION]:
