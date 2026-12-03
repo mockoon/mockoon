@@ -304,30 +304,6 @@
           "callbacks": []
         },
         {
-          "uuid": "910a23fe-0610-464c-a782-cd2d9021f7b1",
-          "body": "",
-          "latency": 0,
-          "statusCode": 201,
-          "label": "Successfully created collection",
-          "headers": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
-          "bodyType": "INLINE",
-          "filePath": "",
-          "databucketID": "",
-          "sendFileAsBody": false,
-          "rules": [],
-          "rulesOperator": "OR",
-          "disableTemplating": false,
-          "fallbackTo404": false,
-          "default": false,
-          "crudKey": "id",
-          "callbacks": []
-        },
-        {
           "uuid": "89add0b7-72a2-4702-acf6-534ff12a2894",
           "body": "{\n  \"id\": \"48433105\"\n}",
           "latency": 0,
