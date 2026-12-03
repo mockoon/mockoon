@@ -100,8 +100,8 @@
     "@firebase/util@1.15.3": true,
     "esbuild@0.28.2": true,
     "msgpackr-extract@3.0.7": true,
+    "lmdb@3.5.9": true,
     "edgedriver@8.0.0": true,
-    "geckodriver@8.0.0": true,
-    "lmdb@3.5.9": true
+    "geckodriver@8.0.0": true
   }
 }
