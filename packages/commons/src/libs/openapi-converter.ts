@@ -622,7 +622,11 @@ export class OpenApiConverter {
               if (contentTypeHeader) {
                 if (version === 'SWAGGER') {
                   schema = routeResponse.schema;
-                  examples = routeResponse.examples;
+                  // Swagger keys examples by media type, not by name.
+                  examples = routeResponse.examples && {
+                    [contentTypeHeader]:
+                      routeResponse.examples[contentTypeHeader]
+                  };
                 } else if (version === 'OPENAPI_V3') {
                   schema = routeResponse.content?.[contentTypeHeader].schema;
                   examples =
@@ -1082,6 +1086,11 @@ export class OpenApiConverter {
     Object.keys(examples).forEach((exampleName) => {
       const example = examples[exampleName];
       const exampleBody = version === 'SWAGGER' ? example : example.value;
+
+      // External examples without an inline value cannot replace the schema.
+      if (exampleBody === undefined) {
+        return;
+      }
 
       const exampleResponse = {
         body: exampleBody,

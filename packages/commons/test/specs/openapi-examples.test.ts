@@ -19,7 +19,9 @@ describe('OpenAPI example response selection', () => {
           ? {
               examples:
                 version === 'SWAGGER'
-                  ? examples
+                  ? Object.keys(examples).length
+                    ? { 'application/json': Object.values(examples)[0] }
+                    : {}
                   : Object.fromEntries(
                       Object.entries(examples).map(([name, value]) => [
                         name,
@@ -53,6 +55,9 @@ describe('OpenAPI example response selection', () => {
 
     for (const useExamples of [false, true]) {
       const context = `${version}, useExamples=${useExamples}`;
+      // Swagger allows one example per media type, while OpenAPI 3 names them.
+      const expectedExamples =
+        version === 'SWAGGER' ? [{ id: 1 }] : [{ id: 1 }, { id: 2 }];
 
       it(`keeps schema-only responses (${context})`, async () => {
         const route = await convert({ 200: response(true) }, useExamples);
@@ -68,12 +73,12 @@ describe('OpenAPI example response selection', () => {
         );
         deepStrictEqual(
           route.responses.map((r) => JSON.parse(r.body)),
-          [{ id: 1 }, { id: 2 }]
+          expectedExamples
         );
         strictEqual(route.responseMode, ResponseMode.RANDOM);
         deepStrictEqual(
           route.responses.map((r) => r.default),
-          [true, false]
+          expectedExamples.map((_, index) => index === 0)
         );
       });
 
@@ -82,7 +87,10 @@ describe('OpenAPI example response selection', () => {
           { 200: response(true, { first: { id: 1 }, second: { id: 2 } }) },
           useExamples
         );
-        strictEqual(route.responses.length, useExamples ? 2 : 3);
+        strictEqual(
+          route.responses.length,
+          expectedExamples.length + (useExamples ? 0 : 1)
+        );
         strictEqual(route.responses[0].default, true);
         strictEqual(
           route.responseMode,
@@ -92,7 +100,7 @@ describe('OpenAPI example response selection', () => {
           route.responses
             .slice(useExamples ? 0 : 1)
             .map((r) => JSON.parse(r.body)),
-          [{ id: 1 }, { id: 2 }]
+          expectedExamples
         );
       });
 
@@ -109,18 +117,16 @@ describe('OpenAPI example response selection', () => {
         strictEqual(route.responseMode, null);
       });
 
-      it(`preserves falsy example values (${context})`, async () => {
-        const route = await convert(
-          {
-            200: response(false, { zero: 0, no: false, empty: '', nil: null })
-          },
-          useExamples
-        );
-        deepStrictEqual(
-          route.responses.map((r) => JSON.parse(r.body)),
-          [0, false, '', null]
-        );
-      });
+      for (const value of [0, false, '', null]) {
+        it(`preserves example value ${JSON.stringify(value)} (${context})`, async () => {
+          const route = await convert(
+            { 200: response(false, { example: value }) },
+            useExamples
+          );
+          strictEqual(route.responses.length, 1);
+          strictEqual(JSON.parse(route.responses[0].body), value);
+        });
+      }
 
       it(`randomizes example-only responses across HTTP status codes (${context})`, async () => {
         const route = await convert(
@@ -151,6 +157,136 @@ describe('OpenAPI example response selection', () => {
           useExamples ? ResponseMode.RANDOM : null
         );
       });
+    }
+  }
+});
+
+describe('OpenAPI example response fallbacks', () => {
+  for (const useExamples of [false, true]) {
+    for (const operationProduces of [false, true]) {
+      it(`selects the Swagger JSON example (useExamples=${useExamples}, operationProduces=${operationProduces})`, async () => {
+        const produces = ['application/xml', 'application/json'];
+        const environment = await new OpenApiConverter().convertFromOpenAPI(
+          JSON.stringify({
+            swagger: '2.0',
+            info: { title: 'Swagger media types', version: '1' },
+            produces: operationProduces ? ['application/xml'] : produces,
+            paths: {
+              '/examples': {
+                get: {
+                  ...(operationProduces ? { produces } : {}),
+                  responses: {
+                    200: {
+                      description: 'Response',
+                      schema: { type: 'string', enum: ['generated'] },
+                      examples: {
+                        'application/xml': '<example>xml</example>',
+                        'application/json': { id: 1 }
+                      }
+                    },
+                    404: {
+                      description: 'Fallback',
+                      schema: { type: 'string', enum: ['fallback'] },
+                      examples: { 'application/xml': '<error>missing</error>' }
+                    }
+                  }
+                }
+              }
+            }
+          }),
+          undefined,
+          { useExamples }
+        );
+        ok(environment);
+        const route = environment.routes[0];
+        deepStrictEqual(
+          route.responses.map((r) => JSON.parse(r.body)),
+          useExamples
+            ? [{ id: 1 }, "{{oneOf 'fallback'}}"]
+            : ["{{oneOf 'generated'}}", { id: 1 }, "{{oneOf 'fallback'}}"]
+        );
+        ok(
+          route.responses.every((r) =>
+            r.headers.some(
+              (header) =>
+                header.key === 'Content-Type' &&
+                header.value === 'application/json'
+            )
+          )
+        );
+        strictEqual(
+          route.responseMode,
+          useExamples ? ResponseMode.RANDOM : null
+        );
+      });
+    }
+
+    for (const unavailable of [
+      { externalValue: 'https://example.invalid/example.json' },
+      { $ref: 'https://example.invalid/example.json' }
+    ]) {
+      for (const withSchema of [false, true]) {
+        for (const withInlineExample of [false, true]) {
+          it(`ignores unavailable examples (useExamples=${useExamples}, type=${Object.keys(unavailable)[0]}, schema=${withSchema}, inline=${withInlineExample})`, async () => {
+            const environment = await new OpenApiConverter().convertFromOpenAPI(
+              JSON.stringify({
+                openapi: '3.0.0',
+                info: { title: 'Unavailable examples', version: '1' },
+                paths: {
+                  '/examples': {
+                    get: {
+                      responses: {
+                        200: {
+                          description: 'Response',
+                          content: {
+                            'application/json': {
+                              ...(withSchema
+                                ? {
+                                    schema: {
+                                      type: 'string',
+                                      enum: ['generated']
+                                    }
+                                  }
+                                : {}),
+                              examples: {
+                                unavailable,
+                                ...(withInlineExample
+                                  ? { inline: { value: false } }
+                                  : {})
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }),
+              undefined,
+              { useExamples, disableExternalRefs: true }
+            );
+            ok(environment);
+            const route = environment.routes[0];
+            const expectedBodies = withInlineExample
+              ? withSchema && !useExamples
+                ? ['"{{oneOf \'generated\'}}"', 'false']
+                : ['false']
+              : [withSchema ? '"{{oneOf \'generated\'}}"' : ''];
+            deepStrictEqual(
+              route.responses.map((r) => r.body),
+              expectedBodies
+            );
+            ok(route.responses.every((r) => r.label !== 'unavailable'));
+            strictEqual(
+              route.responseMode,
+              withInlineExample && (useExamples || !withSchema)
+                ? ResponseMode.RANDOM
+                : null
+            );
+            strictEqual(route.responses[0].default, true);
+          });
+        }
+      }
     }
   }
 });

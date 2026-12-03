@@ -44,7 +44,7 @@ describe('OpenAPI converter', () => {
     );
 
     strictEqual(routeWithOneExample?.responses.length, 1);
-    strictEqual(routeWithOneExample?.responses[0].label, 'Sports');
+    strictEqual(routeWithOneExample?.responses[0].label, 'application/json');
   });
 
   it('should add route response from example (OpenAPI v3)', async () => {

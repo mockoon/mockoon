@@ -16,7 +16,7 @@
           "200": {
             "description": "Default response",
             "examples": {
-              "Sports": "[\n        {\n            \"id\": \"1\",\n            \"name\": \"Basketball\"}\n ]"
+              "application/json": "[\n        {\n            \"id\": \"1\",\n            \"name\": \"Basketball\"}\n ]"
             }
           }
         }
