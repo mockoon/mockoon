@@ -628,14 +628,22 @@ export class OpenApiConverter {
                       routeResponse.examples[contentTypeHeader]
                   };
                 } else if (version === 'OPENAPI_V3') {
-                  schema = routeResponse.content?.[contentTypeHeader].schema;
-                  examples =
-                    routeResponse.content?.[contentTypeHeader].examples;
+                  const content = routeResponse.content?.[contentTypeHeader];
+                  schema = content?.schema;
+                  examples = content?.examples;
+                  if (
+                    examples === undefined &&
+                    content?.example !== undefined
+                  ) {
+                    examples = { Example: { value: content.example } };
+                  }
                 }
               }
 
               const headers = this.buildResponseHeaders(
-                contentTypeHeaders,
+                contentTypeHeader ??
+                  contentTypeHeaders[0] ??
+                  'application/json',
                 routeResponse.headers
               );
 
@@ -709,24 +717,17 @@ export class OpenApiConverter {
   /**
    * Build route response headers from 'content' (v3) or 'produces' (v2), and 'headers' objects
    *
-   * @param contentTypes
+   * @param contentType
    * @param responseHeaders
    */
   private buildResponseHeaders(
-    contentTypes: string[],
+    contentType: string,
     responseHeaders:
       | undefined
       | OpenAPIV2.HeadersObject
       | Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.HeaderObject>
   ): Header[] {
-    const routeContentTypeHeader = BuildHeader(
-      'Content-Type',
-      'application/json'
-    );
-
-    if (contentTypes?.length && !contentTypes.includes('application/json')) {
-      routeContentTypeHeader.value = contentTypes[0];
-    }
+    const routeContentTypeHeader = BuildHeader('Content-Type', contentType);
 
     if (responseHeaders != null) {
       return [

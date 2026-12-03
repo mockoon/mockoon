@@ -290,3 +290,111 @@ describe('OpenAPI example response fallbacks', () => {
     }
   }
 });
+
+describe('OpenAPI singular examples and selected media types', () => {
+  for (const useExamples of [false, true]) {
+    for (const withSchema of [false, true]) {
+      for (const example of [{ id: 1 }, 'example', 0, false, '', null]) {
+        it(`imports singular example ${JSON.stringify(example)} (schema=${withSchema}, useExamples=${useExamples})`, async () => {
+          const environment = await new OpenApiConverter().convertFromOpenAPI(
+            JSON.stringify({
+              openapi: '3.0.0',
+              info: { title: 'Singular example', version: '1' },
+              paths: {
+                '/examples': {
+                  get: {
+                    responses: {
+                      200: {
+                        description: 'Response',
+                        content: {
+                          'application/json': {
+                            ...(withSchema
+                              ? {
+                                  schema: {
+                                    type: 'string',
+                                    enum: ['generated']
+                                  }
+                                }
+                              : {}),
+                            example
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }),
+            undefined,
+            { useExamples }
+          );
+          ok(environment);
+          const route = environment.routes[0];
+          deepStrictEqual(
+            route.responses.map((r) => JSON.parse(r.body)),
+            withSchema && !useExamples
+              ? ["{{oneOf 'generated'}}", example]
+              : [example]
+          );
+          strictEqual(route.responses[0].default, true);
+          strictEqual(
+            route.responseMode,
+            useExamples || !withSchema ? ResponseMode.RANDOM : null
+          );
+        });
+      }
+    }
+
+    for (const version of ['SWAGGER', 'OPENAPI_V3'] as const) {
+      for (const contentTypes of [
+        ['application/xml', 'application/problem+json'],
+        ['application/problem+json', 'application/json'],
+        ['application/xml', 'application/json']
+      ]) {
+        it(`uses the selected JSON media type (${version}, ${contentTypes.join(', ')}, useExamples=${useExamples})`, async () => {
+          const selected = contentTypes.find(
+            (type) => type !== 'application/xml'
+          );
+          const response = {
+            description: 'Response',
+            ...(version === 'SWAGGER'
+              ? {
+                  examples: Object.fromEntries(
+                    contentTypes.map((type) => [type, { type }])
+                  )
+                }
+              : {
+                  content: Object.fromEntries(
+                    contentTypes.map((type) => [
+                      type,
+                      { examples: { example: { value: { type } } } }
+                    ])
+                  )
+                })
+          };
+          const environment = await new OpenApiConverter().convertFromOpenAPI(
+            JSON.stringify({
+              ...(version === 'SWAGGER'
+                ? { swagger: '2.0', produces: contentTypes }
+                : { openapi: '3.0.0' }),
+              info: { title: 'Selected media type', version: '1' },
+              paths: { '/examples': { get: { responses: { 200: response } } } }
+            }),
+            undefined,
+            { useExamples }
+          );
+          ok(environment);
+          const route = environment.routes[0];
+          strictEqual(route.responses.length, 1);
+          deepStrictEqual(JSON.parse(route.responses[0].body), {
+            type: selected
+          });
+          deepStrictEqual(route.responses[0].headers, [
+            { key: 'Content-Type', value: selected }
+          ]);
+          strictEqual(route.responseMode, ResponseMode.RANDOM);
+        });
+      }
+    }
+  }
+});
