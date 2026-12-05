@@ -104,6 +104,22 @@
           </ul>
         </div>
       }
+      @if (modalPayload?.mode === 'import') {
+        <div class="form-check mt-3">
+          <input
+            type="checkbox"
+            id="useOpenApiExamples"
+            class="form-check-input"
+            formControlName="useExamples"
+          />
+          <label for="useOpenApiExamples" class="form-check-label">
+            Use examples instead of schemas when available
+          </label>
+          <div class="form-text">
+            Responses are selected randomly, including across HTTP status codes.
+          </div>
+        </div>
+      }
       <p class="px-2 pt-2 mb-0 text-muted fst-italic">
         Note: URL references (<code>$ref</code>) will be automatically resolved.
         File references are not supported.
