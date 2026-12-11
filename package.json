@@ -86,7 +86,7 @@
     "eslint-plugin-prettier": "5.5.7",
     "glob": "15.0.0",
     "glob-bin": "1.1.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "prettier-plugin-organize-imports": "4.3.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
