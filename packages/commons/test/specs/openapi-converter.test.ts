@@ -1,4 +1,4 @@
-import { deepStrictEqual, strictEqual } from 'node:assert';
+import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { before, describe, it } from 'node:test';
 import { OpenApiConverter } from '../../src';
@@ -296,6 +296,44 @@ describe('OpenAPI converter', () => {
 }`;
 
     strictEqual(route?.responses[0].body, expectedBody);
+  });
+
+  it('should keep repeated nested response schemas compact', async () => {
+    const schemas = {
+      Item: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          description: { type: 'string', example: 'x'.repeat(1500) }
+        }
+      }
+    };
+    const item = { $ref: '#/components/schemas/Item' };
+    const schema = {
+      type: 'object',
+      properties: { first: item, others: { type: 'array', items: item } }
+    };
+    const spec = JSON.stringify({
+      openapi: '3.0.0',
+      info: { title: 'Repeated schemas', version: '1' },
+      components: { schemas },
+      paths: {
+        '/items': {
+          get: {
+            responses: {
+              200: { content: { 'application/json': { schema } } }
+            }
+          }
+        }
+      }
+    });
+
+    const environment = await new OpenApiConverter().convertFromOpenAPI(spec);
+    ok(environment);
+    const body = environment.routes[0].responses[0].body;
+    strictEqual(body.split('x'.repeat(1500)).length - 1, 1);
+    ok(body.includes("{{faker 'number.int' max=99999}}"));
+    ok(body.length < 2000);
   });
 
   it('should extract all unique external $ref URLs', () => {

@@ -12,6 +12,7 @@ import {
 } from '../models/route.model';
 import {
   crudRoutesBuilder,
+  generateUUID,
   GetRouteResponseContentType,
   isContentTypeApplicationJson,
   RemoveLeadingSlash,
@@ -23,6 +24,8 @@ import {
   BuildHTTPRoute,
   BuildRouteResponse
 } from './schema-builder';
+
+type SchemaObjects = Map<object, { value: object; repeated: boolean }>;
 
 /**
  * Convert to and from Swagger/OpenAPI formats
@@ -559,6 +562,7 @@ export class OpenApiConverter {
     version: 'SWAGGER' | 'OPENAPI_V3'
   ): Route[] {
     const routes: Route[] = [];
+    const templates = new Map<object, string>();
 
     Object.keys(parsedAPI.paths).forEach((routePath) => {
       Object.keys(parsedAPI.paths[routePath]).forEach((routeMethod) => {
@@ -619,9 +623,13 @@ export class OpenApiConverter {
                 routeResponse.headers
               );
 
+              if (schema && !templates.has(schema)) {
+                templates.set(schema, this.buildSchemaTemplate(schema));
+              }
+
               routeResponses.push(
                 this.buildResponse(
-                  schema ? this.generateSchema(schema) : undefined,
+                  schema ? templates.get(schema) : undefined,
                   routeResponse.description || '',
                   responseStatus === 'default' ? 200 : statusCode,
                   headers
@@ -635,7 +643,7 @@ export class OpenApiConverter {
                   version
                 ).map((example) =>
                   this.buildResponse(
-                    example.body,
+                    this.stringifyBody(example.body),
                     example.label,
                     responseStatus === 'default' ? 200 : statusCode,
                     headers
@@ -728,7 +736,7 @@ export class OpenApiConverter {
   }
 
   /**
-   * Build route response from label, status code, headers and unformatted body.
+   * Build route response from label, status code, headers and formatted body.
    * @param body
    * @param label
    * @param statusCode
@@ -736,19 +744,14 @@ export class OpenApiConverter {
    * @private
    */
   private buildResponse(
-    body: object | undefined,
+    body: string | undefined,
     label: string,
     statusCode: number,
     headers: Header[]
   ) {
     return {
       ...BuildRouteResponse(),
-      body:
-        body !== undefined
-          ? this.convertJSONSchemaPrimitives(
-              JSON.stringify(body, null, INDENT_SIZE)
-            )
-          : '',
+      body: body ?? '',
       label,
       statusCode,
       headers
@@ -880,20 +883,62 @@ export class OpenApiConverter {
     return mergedSchema;
   }
 
+  private stringifyBody(body: unknown, partials = new Map<object, string>()) {
+    if (body === undefined) {
+      return '';
+    }
+
+    // Only unquote placeholders inserted by this conversion, never user strings.
+    const marker = partials.size ? generateUUID() : '';
+    const json = JSON.stringify(
+      body,
+      partials.size
+        ? (_key, value) =>
+            partials.has(value) ? marker + partials.get(value) : value
+        : undefined,
+      INDENT_SIZE
+    );
+
+    return this.convertJSONSchemaPrimitives(
+      marker
+        ? json.replace(new RegExp(`"${marker}(schema[0-9]+)"`, 'g'), '{{> $1}}')
+        : json
+    );
+  }
+
   /**
-   * Generate a JSON object from a schema
-   *
-   * @scalar/openapi-parser handles circular references differently than the previous
-   * library we used (@apidevtools/swagger-parser)
-   * Instead of ignoring them, it reuses the object references and creates
-   * circular structures in the parsed object.
-   *
-   * We need to keep track of the schemas we've already parsed in `parentSchemas`
-   * but delete them when going out of a branch (i.e. when going to the next sibling).
-   *
+   * Dereferencing shares objects, but JSON.stringify expands every occurrence.
+   * Define large repeated objects once per response as Handlebars inline partials
+   * so helpers still run independently at each use, on every request.
    */
-  private generateSchema(
+  private buildSchemaTemplate(
     schema: OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject
+  ) {
+    const objects: SchemaObjects = new Map();
+    const body = this.generateSchema(schema, objects);
+    const partials = new Map<object, string>();
+    const definitions: string[] = [];
+
+    // Children are generated first so parents can refer to their partials.
+    for (const { value, repeated } of objects.values()) {
+      if (!repeated) {
+        continue;
+      }
+      const template = this.stringifyBody(value, partials);
+      if (template.length < 1024) {
+        continue;
+      }
+      const name = `schema${partials.size}`;
+      partials.set(value, name);
+      definitions.push(`{{#*inline "${name}"}}${template}{{/inline}}`);
+    }
+
+    return [...definitions, this.stringifyBody(body, partials)].join('\n');
+  }
+
+  private generateSchema(
+    schema: OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject,
+    objects: SchemaObjects = new Map()
   ) {
     const typeFactories = {
       integer: () => "{{faker 'number.int' max=99999}}",
@@ -907,21 +952,31 @@ export class OpenApiConverter {
       string_uuid: () => "{{faker 'string.uuid'}}",
       boolean: () => "{{faker 'datatype.boolean'}}",
       array: (arraySchema) => {
-        const newObject = this.generateSchema(arraySchema.items);
+        const newObject = this.generateSchema(arraySchema.items, objects);
 
         return arraySchema.collectionFormat === 'csv' ? newObject : [newObject];
       },
       object: (objectSchema) => {
+        const existing = objects.get(objectSchema);
+        if (existing) {
+          existing.repeated = true;
+
+          return existing.value;
+        }
+
         const newObject = {};
         const { properties } = objectSchema;
 
         if (properties) {
           Object.keys(properties).forEach((propertyName) => {
             newObject[propertyName] = this.generateSchema(
-              properties[propertyName]
+              properties[propertyName],
+              objects
             );
           });
         }
+
+        objects.set(objectSchema, { value: newObject, repeated: false });
 
         return newObject;
       }
@@ -967,20 +1022,22 @@ export class OpenApiConverter {
           schema.allOf as (OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject)[]
         );
 
-        return this.generateSchema(mergedSchema);
+        return this.generateSchema(mergedSchema, objects);
       }
 
       if (schema.oneOf && schema.oneOf.length > 0) {
         // oneOf: exactly one schema should match - take first as example
         return this.generateSchema(
-          schema.oneOf[0] as OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject
+          schema.oneOf[0] as OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject,
+          objects
         );
       }
 
       if (schema.anyOf && schema.anyOf.length > 0) {
         // anyOf: one or more schemas should match - take first as example
         return this.generateSchema(
-          schema.anyOf[0] as OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject
+          schema.anyOf[0] as OpenAPIV2.SchemaObject | OpenAPIV3.SchemaObject,
+          objects
         );
       }
 
