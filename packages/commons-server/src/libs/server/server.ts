@@ -2669,6 +2669,12 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
     const previousWsRoutes = this.effectiveWebSocketRoutes;
     const newWsRoutes = this.computeEffectiveWebSocketRoutes();
 
+    // A standalone request listener has no HTTP server to handle upgrades.
+    // Keep the route list current in case start() is called later.
+    if (!this.serverInstance) {
+      return;
+    }
+
     // If there are no more WebSocket routes, stop listening to upgrade events
     if (previousWsRoutes.length > 0 && newWsRoutes.length === 0) {
       this.serverInstance.removeListener(

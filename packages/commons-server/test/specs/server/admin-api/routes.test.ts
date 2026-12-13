@@ -3,9 +3,13 @@ import {
   BuildFolder,
   BuildHTTPRoute,
   BuildRouteResponse,
+  BuildWebSocketRoute,
   ResponseMode
 } from '@mockoon/commons';
 import { deepStrictEqual, strictEqual } from 'node:assert';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { MockoonServer } from '../../../../src';
 import { adminFetch, testAdminApiToken } from '../../../libs/utils';
@@ -106,6 +110,52 @@ describe('Admin API: routes', () => {
       );
     }
     strictEqual(await (await fetch(`${url}/stable`)).text(), 'kept');
+  });
+
+  it('rejects fractional status codes before creating or replacing a route', async () => {
+    const route = BuildHTTPRoute();
+    const invalid = {
+      ...route,
+      responses: [
+        ...route.responses,
+        { ...BuildRouteResponse(), statusCode: 200.5 }
+      ]
+    };
+    strictEqual((await write(routes, 'POST', invalid)).status, 400);
+    strictEqual((await write(routes, 'POST', route)).status, 201);
+
+    const path = `${routes}/${route.uuid}`;
+    strictEqual((await write(path, 'PUT', invalid)).status, 400);
+    deepStrictEqual(await (await adminFetch(url, path)).json(), route);
+  });
+
+  it('adds and removes WebSocket routes with only a request listener', async () => {
+    const listener = new MockoonServer(environment, {
+      adminApiAuthToken: testAdminApiToken
+    });
+    const httpServer = createServer(listener.createRequestListener());
+    httpServer.listen(0, '127.0.0.1');
+    await once(httpServer, 'listening');
+
+    try {
+      const base = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+      const route = BuildWebSocketRoute();
+      const created = await adminFetch(base, routes, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(route)
+      });
+      strictEqual(created.status, 201);
+      deepStrictEqual(await (await adminFetch(base, routes)).json(), [route]);
+
+      const removed = await adminFetch(base, `${routes}/${route.uuid}`, {
+        method: 'DELETE'
+      });
+      strictEqual(removed.status, 204);
+      deepStrictEqual(await (await adminFetch(base, routes)).json(), []);
+    } finally {
+      httpServer.close();
+    }
   });
 
   it('uses the latest environment and clears the sequence when a route is removed', async () => {

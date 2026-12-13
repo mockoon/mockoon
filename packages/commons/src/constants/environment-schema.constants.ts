@@ -433,7 +433,7 @@ const RouteResponseSchemaBuilder = (fix: boolean) =>
       ),
       statusCode: conditionalFailover(
         fix,
-        Joi.number().min(100).max(999).required(),
+        Joi.number().integer().min(100).max(999).required(),
         RouteResponseDefault.statusCode
       ),
       label: conditionalFailover(
