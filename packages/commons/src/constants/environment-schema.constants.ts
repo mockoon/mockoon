@@ -757,5 +757,6 @@ const EnvironmentSchemaBuilder = (fix: boolean) =>
   );
 
 export const RouteSchema = RouteSchemaBuilder(true);
+export const RouteSchemaNoFix = RouteSchemaBuilder(false);
 export const EnvironmentSchema = EnvironmentSchemaBuilder(true);
 export const EnvironmentSchemaNoFix = EnvironmentSchemaBuilder(false);
