@@ -1822,7 +1822,8 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
     routeResponse: RouteResponse,
     request: Request,
     response: Response,
-    templateParse = true
+    templateParse = true,
+    executeCallbacks = true
   ) {
     try {
       if (!routeResponse.disableTemplating && templateParse) {
@@ -1844,7 +1845,9 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
       response.body = content;
 
       // execute callbacks after generating the template, to be able to use the eventual templating variables in the callback
-      this.executeCallbacks(routeResponse, request, response);
+      if (executeCallbacks) {
+        this.executeCallbacks(routeResponse, request, response);
+      }
 
       this.sendResponse(response, content);
     } catch (error: any) {
@@ -1956,11 +1959,21 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
       );
     };
 
+    let callbacksExecuted = false;
+
     const errorThrowOrFallback = (error) => {
       if (routeResponse.fallbackTo404) {
         response.status(404);
         const content = routeResponse.body ? routeResponse.body : '';
-        this.serveBody(content, route, routeResponse, request, response);
+        this.serveBody(
+          content,
+          route,
+          routeResponse,
+          request,
+          response,
+          true,
+          !callbacksExecuted
+        );
       } else {
         fileServingError(error);
       }
@@ -2030,18 +2043,10 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
           const rangeHeader = request.headers.range;
           const { size } = statSync(filePath);
           response.body = BINARY_BODY;
-          let stream = createReadStream(filePath);
 
-          this.setHeaders(
-            [
-              {
-                key: 'Content-Length',
-                value: size.toString()
-              }
-            ],
-            response,
-            request
-          );
+          const initialStatusCode = response.statusCode;
+          const initialContentType = response.getHeader('Content-Type');
+          let streamOptions: { start: number; end: number } | undefined;
 
           if (rangeHeader) {
             const parsedRange = rangeParser(size, rangeHeader);
@@ -2060,7 +2065,7 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
               const start = parsedRange[0].start;
               const end = parsedRange[0].end;
               const chunksize = end - start + 1;
-              stream = createReadStream(filePath, { start, end });
+              streamOptions = { start, end };
 
               this.setHeaders(
                 [
@@ -2086,11 +2091,76 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
               );
 
               response.status(206);
-              stream = createReadStream(filePath, { start, end });
             }
           }
 
+          if (!streamOptions) {
+            this.setHeaders(
+              [
+                {
+                  key: 'Content-Length',
+                  value: size.toString()
+                }
+              ],
+              response,
+              request
+            );
+          }
+
           this.executeCallbacks(routeResponse, request, response);
+          callbacksExecuted = true;
+
+          if (response.destroyed || response.writableEnded) {
+            return;
+          }
+
+          const stream = createReadStream(filePath, streamOptions);
+          const destroyStream = () => {
+            if (!stream.destroyed) {
+              stream.destroy();
+            }
+          };
+
+          response.on('close', destroyStream);
+          stream.on('error', (error: any) => {
+            destroyStream();
+
+            if (
+              !response.headersSent &&
+              !response.writableEnded &&
+              !response.destroyed
+            ) {
+              if (streamOptions) {
+                response.removeHeader('Content-Range');
+                response.removeHeader('Accept-Ranges');
+                response.removeHeader('Content-Length');
+
+                if (initialContentType !== undefined) {
+                  response.setHeader('Content-Type', initialContentType);
+                } else {
+                  response.removeHeader('Content-Type');
+                }
+
+                response.status(initialStatusCode);
+              }
+
+              errorThrowOrFallback(error);
+            } else {
+              this.emit(
+                'error',
+                ServerErrorCodes.ROUTE_FILE_SERVING_ERROR,
+                error,
+                {
+                  routePath: route.endpoint,
+                  routeUUID: route.uuid
+                }
+              );
+
+              if (!response.destroyed) {
+                response.destroy(error);
+              }
+            }
+          });
 
           stream.pipe(response);
         } catch (error: any) {
