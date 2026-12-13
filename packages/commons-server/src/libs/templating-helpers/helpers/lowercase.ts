@@ -10,7 +10,11 @@ const lowercase = function (...args: any[]) {
   // make it compatible with SafeString (from queryParam, etc)
   const text = fromSafeString(parameters[0]);
 
-  return text.toLowerCase();
+  if (text === null || text === undefined) {
+    return '';
+  }
+
+  return String(text).toLowerCase();
 };
 
 export default lowercase;
