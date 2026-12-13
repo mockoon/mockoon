@@ -1195,6 +1195,34 @@ describe('Template parser', () => {
       strictEqual(parseResult, 'abcd');
     });
 
+    it('should convert a non-string parameter to a string', () => {
+      const parseResult = TemplateParser({
+        shouldOmitDataHelper: false,
+        content: '{{lowercase (add 1 2)}}',
+        environment: {} as any,
+        processedDatabuckets: [],
+        globalVariables: {},
+        request: {} as any,
+        envVarsPrefix: ''
+      });
+
+      strictEqual(parseResult, '3');
+    });
+
+    it('should return nothing when the parameter is null or undefined', () => {
+      const parseResult = TemplateParser({
+        shouldOmitDataHelper: false,
+        content: '{{lowercase null}}{{lowercase undefined}}',
+        environment: {} as any,
+        processedDatabuckets: [],
+        globalVariables: {},
+        request: {} as any,
+        envVarsPrefix: ''
+      });
+
+      strictEqual(parseResult, '');
+    });
+
     it('should be usable within a #switch', () => {
       const parseResult = TemplateParser({
         shouldOmitDataHelper: false,
@@ -1252,6 +1280,34 @@ describe('Template parser', () => {
       });
 
       strictEqual(parseResult, 'ABCD');
+    });
+
+    it('should convert a non-string parameter to a string', () => {
+      const parseResult = TemplateParser({
+        shouldOmitDataHelper: false,
+        content: '{{uppercase (add 1 2)}}',
+        environment: {} as any,
+        processedDatabuckets: [],
+        globalVariables: {},
+        request: {} as any,
+        envVarsPrefix: ''
+      });
+
+      strictEqual(parseResult, '3');
+    });
+
+    it('should return nothing when the parameter is null or undefined', () => {
+      const parseResult = TemplateParser({
+        shouldOmitDataHelper: false,
+        content: '{{uppercase null}}{{uppercase undefined}}',
+        environment: {} as any,
+        processedDatabuckets: [],
+        globalVariables: {},
+        request: {} as any,
+        envVarsPrefix: ''
+      });
+
+      strictEqual(parseResult, '');
     });
 
     it('should be usable within a #switch', () => {
