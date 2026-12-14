@@ -25,4 +25,6 @@ const api = {
   }
 };
 
-contextBridge.exposeInMainWorld('api', api);
+if (window.location.protocol === 'file:') {
+  contextBridge.exposeInMainWorld('api', api);
+}
