@@ -18,33 +18,33 @@ What **we recommend before contributing**:
 - Take some time to understand the application's existing features and limitations by reading the [documentation](https://mockoon.com/docs/latest/).
 - Search through [Mockoon's GitHub issues](https://github.com/mockoon/mockoon/issues) to see if your bug report or feature request has already been addressed, implemented, or declined.
 - If you're uncertain whether a feature fits Mockoon's scope or if an issue is indeed a bug, [start a discussion first](https://github.com/mockoon/mockoon/discussions). This helps clarify ideas before creating an issue or working on a pull request.
-- If you're planning to contribute a new feature, please open an issue to discuss it with the maintainers. This ensures alignment with the project's goals and gives the community a chance to provide feedback.
+- Before starting work, ask on the relevant issue to work on it and discuss the proposed approach with the maintainers. Please wait for confirmation before submitting a pull request.
 
 You can discuss all things related to Mockoon and ask for help on the [official community](https://github.com/mockoon/mockoon/discussions).
 
 What **we don't recommend**:
 
-- Opening a pull request without discussing the feature or bug fix with the maintainers first or if it hasn't been discussed or approved first. This can lead to wasted effort if the change isn't aligned with the project's goals.
+- Opening a pull request before discussing the work with the maintainers and getting confirmation on the issue. Unsolicited pull requests, including AI-generated pull requests submitted without prior discussion, will be closed.
 - Opening a new issue without providing a way to reproduce the bug or a clear description of the feature request. This can lead to misunderstandings and delays in addressing the issue.
 
 What to **keep in mind when contributing to an open-source project**:
 
-- Your timing may not align with the maintainers' availability. You may open an issue or pull request and not receive an immediate response. Please be patient and respectful.
+- Your timing may not align with the maintainers' availability. You may open an issue or, after a maintainer has confirmed the work, a pull request and not receive an immediate response. Please be patient and respectful.
 - Your feature request or bug report may not be accepted. The maintainers have to balance many factors when deciding what to include in the application. If your request is declined, it doesn't mean your contribution isn't valued.
 
 ## Contributing and issues assignment
 
-We usually prefer to assign issues to contributors who are actively working on them. This helps avoid duplicated work and ensures that the assignee is the person who will be working on the issue (yes it's old-fashioned!).
+We usually prefer to assign issues to contributors who are actively working on them. This helps avoid duplicated work and ensures that the assignee is the person who will be working on the issue (yes it's old-fashioned!). We don't need contributors to act as a pass-through for AI-generated work: maintainers can use AI directly. Contributions should come from people who are engaged with the issue, understand the change, and can discuss and own the work.
 
 We recommend the following workflow:
 
 - Check for **opened unassigned** issues or open a new one (after searching for closed issues).
-- If you are not the issue creator, comment on the issue and request to work on it so it can be assigned to you.
-- After discussing the implementation, and making sure it aligns with the project's goals, the issue will be assigned to you by a maintainer. As a rule, the assignee is the person working on the issue.
+- Comment on the issue to ask to work on it and discuss the proposed implementation with the maintainers before starting.
+- Once the approach is agreed upon, a maintainer can assign the issue to you. Wait for the issue to be assigned before starting development. As a rule, the assignee is the person doing the work and participating in the discussion.
 
 ## AI use
 
-AI assistants are allowed and can be powerful tools. However, we expect a human in the loop at all times. Since we are humans maintaining this project, we value clear, authentic communication, especially during code reviews and when feedback is provided.
+AI assistants are allowed as tools. What we don't want is a contributor simply passing along AI-generated work: that adds an unnecessary layer and cognitive load, when maintainers can use AI directly. You must ask to work on an issue and discuss the approach with the maintainers before starting, whether or not you use AI. Pull requests submitted without that prior discussion will be closed. Since we are humans maintaining this project, we value clear, authentic communication, especially during code reviews and when feedback is provided.
 
 We expect contributors to:
 
