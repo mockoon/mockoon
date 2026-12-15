@@ -666,10 +666,16 @@ getValueFromPath.objectPath = (data: any, path: string, defaultValue: any) => {
  */
 const parseByContentType = (data: string, contentType?: string): any => {
   if (contentType) {
-    if (stringIncludesArrayItems(ParsedJSONBodyMimeTypes, contentType)) {
-      return JSON.parse(data || '{}');
-    } else if (stringIncludesArrayItems(ParsedXMLBodyMimeTypes, contentType)) {
-      return xml2js(data, { compact: true });
+    try {
+      if (stringIncludesArrayItems(ParsedJSONBodyMimeTypes, contentType)) {
+        return JSON.parse(data || '{}');
+      } else if (
+        stringIncludesArrayItems(ParsedXMLBodyMimeTypes, contentType)
+      ) {
+        return xml2js(data, { compact: true });
+      }
+    } catch {
+      return data;
     }
   }
 
