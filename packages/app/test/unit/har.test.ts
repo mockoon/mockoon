@@ -19,7 +19,8 @@ const log: EnvironmentLog = {
   proxied: true,
   request: {
     params: [],
-    query: 'token=fake-secret&token=another-value&filter[state]=open',
+    query:
+      'token=fake-secret&token=another-value&filter%5Bstate%5D=open&q=%2520',
     body: 'fake-secret',
     isInvalidJson: false,
     headers: [
@@ -27,12 +28,13 @@ const log: EnvironmentLog = {
       { key: 'Accept', value: 'text/plain' },
       { key: 'X-API-Key', value: 'fake-secret' },
       { key: 'X-Request-ID', value: 'example-request' },
-      { key: 'Referer', value: 'https://example.test/?page=2' }
+      { key: 'Referer', value: 'https://example.test/?token=fake-secret' }
     ],
     queryParams: [
       { name: 'token.0', value: 'fake-secret' },
       { name: 'token.1', value: 'another-value' },
-      { name: 'filter.state', value: 'open' }
+      { name: 'filter.state', value: 'open' },
+      { name: 'q', value: '%20' }
     ],
     bodyUnformatted: 'fake-secret'
   },
@@ -43,7 +45,7 @@ const log: EnvironmentLog = {
     headers: [
       { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
       { key: 'Set-Cookie', value: 'session=fake-secret' },
-      { key: 'Location', value: '/next?page=2' }
+      { key: 'lOcAtIoN', value: '/next?code=fake-secret#fake-secret' }
     ],
     body: 'caf\u00e9',
     binaryBody: false
@@ -84,15 +86,16 @@ test('redacts known sensitive headers and omits bodies and request queries by de
     { name: 'Accept', value: 'text/plain' },
     { name: 'X-API-Key', value: '[REDACTED]' },
     { name: 'X-Request-ID', value: 'example-request' },
-    { name: 'Referer', value: 'https://example.test/?page=2' }
+    { name: 'Referer', value: 'https://example.test/' }
   ]);
   assert.deepEqual(entry.response.headers, [
     { name: 'Content-Type', value: 'text/plain; charset=utf-8' },
     { name: 'Set-Cookie', value: '[REDACTED]' },
-    { name: 'Location', value: '/next?page=2' }
+    { name: 'lOcAtIoN', value: '/next' }
   ]);
   assert.equal(entry.response.content.mimeType, 'text/plain');
   assert.equal(entry.response.content.text, undefined);
+  assert.equal(entry.response.redirectURL, '');
   assert.doesNotMatch(JSON.stringify(har), /fake-secret|another-value/);
 });
 
@@ -112,9 +115,13 @@ test('includes captured request bodies and repeated query values on opt-in', () 
   assert.deepEqual(entry.request.queryString, [
     { name: 'token', value: 'fake-secret' },
     { name: 'token', value: 'another-value' },
-    { name: 'filter[state]', value: 'open' }
+    { name: 'filter[state]', value: 'open' },
+    { name: 'q', value: '%20' }
   ]);
-  assert.equal(entry.response.redirectURL, '/next?page=2');
+  assert.equal(
+    entry.response.redirectURL,
+    '/next?code=fake-secret#fake-secret'
+  );
   assert.equal(entry.response.content.size, 5);
   assert.equal(entry.response.bodySize, -1);
 });

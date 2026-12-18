@@ -280,10 +280,6 @@ export function CreateTransaction(
   response: Response
 ): Transaction {
   const requestUrl = new URL(request.originalUrl, 'http://localhost/');
-  let queryString = requestUrl.search.slice(1);
-  try {
-    queryString = decodeURI(queryString);
-  } catch (_error) {}
 
   return {
     request: {
@@ -300,7 +296,7 @@ export function CreateTransaction(
             };
           })
         : [],
-      query: requestUrl ? queryString : null,
+      query: requestUrl.search.slice(1),
       queryParams: request.query,
       body: request.stringBody,
       headers: TransformHeaders(request.headers).sort(AscSort)

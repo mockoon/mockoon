@@ -84,7 +84,18 @@ export const buildHar = (
         '';
       const exportHeaders = (headers: EnvironmentLog['request']['headers']) =>
         (includeSensitiveData ? headers : redactHeaders(headers)).map(
-          ({ key, value }) => ({ name: key, value })
+          ({ key, value }) => {
+            const name = key.toLowerCase();
+
+            return {
+              name: key,
+              value:
+                !includeSensitiveData &&
+                (name === 'referer' || name === 'location')
+                  ? value.split(/[?#]/, 1)[0]
+                  : value
+            };
+          }
         );
       const responseMimeType = getHeader(log.response.headers, 'content-type');
       const responseText =
