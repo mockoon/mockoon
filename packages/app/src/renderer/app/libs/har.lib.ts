@@ -4,6 +4,18 @@ import type { EnvironmentLog } from '../models/environment-logs.model';
 export const isHarExportable = (log: EnvironmentLog) =>
   log.protocol === 'http' && !!log.response;
 
+export const getHarLocalOrigin = (
+  hostname: string,
+  port: number,
+  tlsEnabled: boolean
+) => {
+  const host = hostname || 'localhost';
+  const authority =
+    host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+
+  return `http${tlsEnabled ? 's' : ''}://${authority}:${port}`;
+};
+
 export const getHarFilename = (request: { method: string; url: string }) => {
   const path = new URL(request.url).pathname
     .replace(/[^a-zA-Z0-9]+/g, '-')
@@ -15,7 +27,7 @@ export const getHarFilename = (request: { method: string; url: string }) => {
 
 export const buildHar = (
   logs: EnvironmentLog[],
-  getBaseUrl: (log: EnvironmentLog) => string,
+  getBaseUrl: (log: EnvironmentLog) => string | undefined,
   version: string,
   includeSensitiveData = false
 ) => ({
@@ -32,12 +44,16 @@ export const buildHar = (
 
       let url: URL;
       try {
-        const path = log.url.startsWith('/') ? log.url : `/${log.url}`;
-        url = new URL(
-          log.type === 'callback'
-            ? log.url
-            : `${getBaseUrl(log).replace(/\/$/, '')}${path}`
-        );
+        if (log.type === 'callback') {
+          url = new URL(log.url);
+        } else {
+          const baseUrl = getBaseUrl(log);
+          if (!baseUrl) {
+            return [];
+          }
+          const path = log.url.startsWith('/') ? log.url : `/${log.url}`;
+          url = new URL(`${baseUrl.replace(/\/$/, '')}${path}`);
+        }
       } catch {
         return [];
       }
@@ -45,10 +61,13 @@ export const buildHar = (
         return [];
       }
 
-      if (includeSensitiveData && log.type !== 'callback' && !url.search) {
-        for (const { name, value } of log.request.queryParams) {
-          url.searchParams.append(name, value);
-        }
+      if (
+        includeSensitiveData &&
+        log.type !== 'callback' &&
+        !url.search &&
+        log.request.query
+      ) {
+        url.search = `?${log.request.query}`;
       }
       url.username = '';
       url.password = '';

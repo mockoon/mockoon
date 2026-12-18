@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildHar, getHarFilename } from '../../src/renderer/app/libs/har.lib';
+import {
+  buildHar,
+  getHarFilename,
+  getHarLocalOrigin
+} from '../../src/renderer/app/libs/har.lib';
 import type { EnvironmentLog } from '../../src/renderer/app/models/environment-logs.model';
 
 const log: EnvironmentLog = {
@@ -15,7 +19,7 @@ const log: EnvironmentLog = {
   proxied: true,
   request: {
     params: [],
-    query: 'token=fake-secret&token=another-value',
+    query: 'token=fake-secret&token=another-value&filter[state]=open',
     body: 'fake-secret',
     isInvalidJson: false,
     headers: [
@@ -26,8 +30,9 @@ const log: EnvironmentLog = {
       { key: 'Referer', value: 'https://example.test/?page=2' }
     ],
     queryParams: [
-      { name: 'token', value: 'fake-secret' },
-      { name: 'token', value: 'another-value' }
+      { name: 'token.0', value: 'fake-secret' },
+      { name: 'token.1', value: 'another-value' },
+      { name: 'filter.state', value: 'open' }
     ],
     bodyUnformatted: 'fake-secret'
   },
@@ -103,10 +108,29 @@ test('includes captured request bodies and repeated query values on opt-in', () 
     entry.response.headers,
     log.response.headers.map(({ key, value }) => ({ name: key, value }))
   );
-  assert.deepEqual(entry.request.queryString, log.request.queryParams);
+  assert.equal(new URL(entry.request.url).search, `?${log.request.query}`);
+  assert.deepEqual(entry.request.queryString, [
+    { name: 'token', value: 'fake-secret' },
+    { name: 'token', value: 'another-value' },
+    { name: 'filter[state]', value: 'open' }
+  ]);
   assert.equal(entry.response.redirectURL, '/next?page=2');
   assert.equal(entry.response.content.size, 5);
   assert.equal(entry.response.bodySize, -1);
+});
+
+test('exports IPv6 local logs and skips cloud routes without a deployment URL', () => {
+  const localUrl = getHarLocalOrigin('::1', 3000, true);
+  assert.equal(getHarLocalOrigin('[::1]', 3000, true), localUrl);
+  const har = buildHar(
+    [log, { ...log, origin: 'cloud' }],
+    (entry) => (entry.origin === 'local' ? localUrl : undefined),
+    '1'
+  );
+  assert.deepEqual(
+    har.log.entries.map((entry) => entry.request.url),
+    ['https://[::1]:3000/endpoint']
+  );
 });
 
 test('handles callbacks and skips malformed or non-HTTP entries', () => {
@@ -123,7 +147,7 @@ test('handles callbacks and skips malformed or non-HTTP entries', () => {
       { ...log, timestampMs: NaN },
       { ...log, protocol: 'ws' }
     ],
-    baseUrl,
+    (entry) => (entry.type === 'callback' ? undefined : baseUrl()),
     '1',
     true
   );

@@ -187,7 +187,7 @@ describe('Environment logs', () => {
         await $(
           '.environment-logs-column .menu-list .nav-item:first-child .dropdown-toggle'
         ).click();
-        await $('button=Export as HAR').click();
+        await $('.dropdown-menu.show').$('button=Export as HAR').click();
 
         const har = await readHar(filePath);
         expect(har.log.version).toBe('1.2');
@@ -213,8 +213,9 @@ describe('Environment logs', () => {
         const filePath = resolve('./tmp/storage/mockoon-logs.har');
         await mockSaveDialog(filePath);
         await $('#export-all-logs-dropdown .dropdown-toggle').click();
-        await $('button=Export HAR with sensitive data').click();
-        const confirm = $('button=Confirm export with sensitive data');
+        const menu = $('.dropdown-menu.show');
+        await menu.$('button=Export HAR with sensitive data').click();
+        const confirm = menu.$('button=Confirm export with sensitive data');
         await confirm.waitForDisplayed();
         await expect(fs.access(filePath)).rejects.toMatchObject({
           code: 'ENOENT'
@@ -225,6 +226,16 @@ describe('Environment logs', () => {
         expect(har.log.entries.length).toBe(1);
         const [entry] = har.log.entries;
         expect(entry.request.postData.text).toBe('requestbody');
+        expect(new URL(entry.request.url).search).toBe(
+          new URL(endpointCall.path, 'http://localhost:3000').search
+        );
+        expect(entry.request.queryString).toEqual([
+          { name: 'param1', value: 'value' },
+          { name: 'param2[]', value: 'value1' },
+          { name: 'param2[]', value: 'value2' },
+          { name: 'param3[prop1]', value: 'value1' },
+          { name: 'param3[prop2]', value: 'value2' }
+        ]);
         expect(entry.response.content.text).toBe('responsebody');
       });
 

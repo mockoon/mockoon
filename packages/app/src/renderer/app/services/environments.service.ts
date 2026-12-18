@@ -71,6 +71,7 @@ import { CurlCommandBuilder } from 'src/renderer/app/libs/curl-command-builder.l
 import {
   buildHar,
   getHarFilename,
+  getHarLocalOrigin,
   isHarExportable
 } from 'src/renderer/app/libs/har.lib';
 import {
@@ -2909,11 +2910,15 @@ export class EnvironmentsService {
     const deployedUrl = this.store
       .get('deployInstances')
       .find((instance) => instance.environmentUuid === environment.uuid)?.url;
-    const localUrl = `http${environment.tlsOptions.enabled ? 's' : ''}://${environment.hostname || 'localhost'}:${environment.port}`;
+    const localUrl = getHarLocalOrigin(
+      environment.hostname,
+      environment.port,
+      environment.tlsOptions.enabled
+    );
     try {
       const data = buildHar(
         logs,
-        (log) => (log.origin === 'cloud' ? deployedUrl || localUrl : localUrl),
+        (log) => (log.origin === 'cloud' ? deployedUrl : localUrl),
         Config.appVersion,
         includeSensitiveData
       );
@@ -2922,6 +2927,7 @@ export class EnvironmentsService {
           'warning',
           'No HTTP logs could be exported'
         );
+
         return;
       }
 
