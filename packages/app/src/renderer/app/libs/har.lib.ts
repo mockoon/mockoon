@@ -25,6 +25,31 @@ export const getHarFilename = (request: { method: string; url: string }) => {
   return `${request.method.toLowerCase()}-${path || 'root'}.har`;
 };
 
+const redactUrlHeader = (value: string, requestUrl: URL) => {
+  const reference = value.replace(/[\t\r\n]/g, '').trim();
+  const hasAuthorityOnly = /^[/\\]{2}/.test(reference);
+  if (!hasAuthorityOnly && !/^[a-z][a-z\d+.-]*:/i.test(reference)) {
+    return reference.split(/[?#]/, 1)[0];
+  }
+
+  try {
+    const url = hasAuthorityOnly
+      ? new URL(reference, requestUrl)
+      : new URL(reference);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return '[REDACTED]';
+    }
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
+
+    return hasAuthorityOnly ? url.href.slice(url.protocol.length) : url.href;
+  } catch {
+    return '[REDACTED]';
+  }
+};
+
 export const buildHar = (
   logs: EnvironmentLog[],
   getBaseUrl: (log: EnvironmentLog) => string | undefined,
@@ -92,7 +117,7 @@ export const buildHar = (
               value:
                 !includeSensitiveData &&
                 (name === 'referer' || name === 'location')
-                  ? value.split(/[?#]/, 1)[0]
+                  ? redactUrlHeader(value, url)
                   : value
             };
           }

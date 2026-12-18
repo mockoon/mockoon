@@ -28,7 +28,11 @@ const log: EnvironmentLog = {
       { key: 'Accept', value: 'text/plain' },
       { key: 'X-API-Key', value: 'fake-secret' },
       { key: 'X-Request-ID', value: 'example-request' },
-      { key: 'Referer', value: 'https://example.test/?token=fake-secret' }
+      {
+        key: 'Referer',
+        value:
+          'https://example-user:fake-secret@example.test/?token=fake-secret'
+      }
     ],
     queryParams: [
       { name: 'token.0', value: 'fake-secret' },
@@ -124,6 +128,25 @@ test('includes captured request bodies and repeated query values on opt-in', () 
   );
   assert.equal(entry.response.content.size, 5);
   assert.equal(entry.response.bodySize, -1);
+});
+
+test('removes credentials from scheme-relative URL headers by default', () => {
+  const redirect =
+    '/\t\r\n/example-user:fake-secret@example.test/next?code=fake-secret';
+  const redirectLog: EnvironmentLog = {
+    ...log,
+    response: {
+      ...log.response,
+      headers: [{ key: 'Location', value: redirect }]
+    }
+  };
+  const [entry] = buildHar([redirectLog], baseUrl, '1').log.entries;
+  assert.deepEqual(entry.response.headers, [
+    { name: 'Location', value: '//example.test/next' }
+  ]);
+  const [sensitiveEntry] = buildHar([redirectLog], baseUrl, '1', true).log
+    .entries;
+  assert.equal(sensitiveEntry.response.redirectURL, redirect);
 });
 
 test('exports IPv6 local logs and skips cloud routes without a deployment URL', () => {
