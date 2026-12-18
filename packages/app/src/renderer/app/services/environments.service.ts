@@ -69,6 +69,11 @@ import {
 import { FocusableInputs } from 'src/renderer/app/enums/ui.enum';
 import { CurlCommandBuilder } from 'src/renderer/app/libs/curl-command-builder.lib';
 import {
+  buildHar,
+  getHarFilename,
+  isHarExportable
+} from 'src/renderer/app/libs/har.lib';
+import {
   HumanizeText,
   environmentHasRoute,
   isRouteDuplicates,
@@ -2886,6 +2891,70 @@ export class EnvironmentsService {
         })
       )
     );
+  }
+
+  public exportLogsAsHar(logUuid?: string, includeSensitiveData = false) {
+    const environment = this.store.getActiveEnvironment();
+    if (!environment) {
+      return;
+    }
+
+    const logs = (this.store.get('environmentsLogs')[environment.uuid] ?? [])
+      .filter((log) => !logUuid || log.uuid === logUuid)
+      .filter(isHarExportable);
+    if (!logs.length) {
+      return;
+    }
+
+    const deployedUrl = this.store
+      .get('deployInstances')
+      .find((instance) => instance.environmentUuid === environment.uuid)?.url;
+    const localUrl = `http${environment.tlsOptions.enabled ? 's' : ''}://${environment.hostname || 'localhost'}:${environment.port}`;
+    try {
+      const data = buildHar(
+        logs,
+        (log) => (log.origin === 'cloud' ? deployedUrl || localUrl : localUrl),
+        Config.appVersion,
+        includeSensitiveData
+      );
+      if (!data.log.entries.length) {
+        this.toastsService.addToast(
+          'warning',
+          'No HTTP logs could be exported'
+        );
+        return;
+      }
+
+      const filename = logUuid
+        ? getHarFilename(data.log.entries[0].request)
+        : 'mockoon-logs.har';
+      const contents = JSON.stringify(data, null, INDENT_SIZE);
+      if (this.isWeb) {
+        triggerBrowserDownload(filename, contents);
+      } else {
+        this.dialogsService
+          .showSaveDialog('Export logs as HAR', false, 'har', filename)
+          .pipe(
+            switchMap((filePath) =>
+              filePath
+                ? from(
+                    this.mainApiService.invoke(
+                      'APP_WRITE_FILE',
+                      filePath,
+                      contents
+                    )
+                  )
+                : EMPTY
+            )
+          )
+          .subscribe({
+            error: () =>
+              this.toastsService.addToast('error', 'Could not export HAR')
+          });
+      }
+    } catch {
+      this.toastsService.addToast('error', 'Could not export HAR');
+    }
   }
 
   /**

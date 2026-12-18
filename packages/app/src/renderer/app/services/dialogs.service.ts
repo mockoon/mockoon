@@ -13,6 +13,7 @@ export class DialogsService {
 
   private filters = {
     openapi: [{ name: 'OpenAPI v2/v3', extensions: ['yml', 'yaml', 'json'] }],
+    har: [{ name: 'HAR', extensions: ['har'] }],
     json: [{ name: 'JSON', extensions: ['json'] }]
   };
 
