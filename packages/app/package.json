@@ -23,6 +23,7 @@
   "scripts": {
     "documentation": "rm -rf ./tmp/docs && wdio run ./test/wdio-documentation.conf.ts",
     "lint": "ng lint",
+    "test:unit": "node --import tsx --test \"test/unit/**/*.test.ts\"",
     "test:win": "wdio run ./test/wdio-win.conf.ts",
     "test:mac": "wdio run ./test/wdio-mac.conf.ts",
     "test:linux": "wdio run ./test/wdio-linux.conf.ts",

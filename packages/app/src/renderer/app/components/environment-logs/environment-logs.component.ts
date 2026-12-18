@@ -30,6 +30,7 @@ import { SvgComponent } from 'src/renderer/app/components/svg/svg.component';
 import { defaultEditorOptions } from 'src/renderer/app/constants/editor.constants';
 import { ResizeColumnDirective } from 'src/renderer/app/directives/resize-column.directive';
 import { FocusableInputs } from 'src/renderer/app/enums/ui.enum';
+import { isHarExportable } from 'src/renderer/app/libs/har.lib';
 import {
   buildResponseLabel,
   GetEditorModeFromContentType,
@@ -106,6 +107,7 @@ export class EnvironmentLogsComponent implements OnInit {
     }
   >;
   public environmentLogsCount$: Observable<number>;
+  public hasExportableLogs$: Observable<boolean>;
   public settings$: Observable<Settings>;
   public logsOrigin = new FormControl<'all' | EnvironmentLogOrigin>('all');
   public logsType = new FormControl<'all' | EnvironmentLogType>('all');
@@ -136,6 +138,24 @@ export class EnvironmentLogsComponent implements OnInit {
   public dateFormat = 'yyyy-MM-dd HH:mm:ss:SSS';
   public focusableInputs = FocusableInputs;
   public isEnvCloud$ = this.store.selectIsActiveEnvCloud();
+  public harMenuItems: DropdownMenuItem[] = [
+    {
+      label: 'Export as HAR',
+      icon: 'save',
+      twoSteps: false,
+      action: (payload?: logsDropdownMenuPayload) =>
+        this.environmentsService.exportLogsAsHar(payload?.logUuid)
+    },
+    {
+      label: 'Export HAR with sensitive data',
+      icon: 'save',
+      twoSteps: true,
+      confirmIcon: 'warning',
+      confirmLabel: 'Confirm export with sensitive data',
+      action: (payload?: logsDropdownMenuPayload) =>
+        this.environmentsService.exportLogsAsHar(payload?.logUuid, true)
+    }
+  ];
   public dropdownMenuItems: DropdownMenuItem[] = [
     {
       label: 'Create mock endpoint',
@@ -183,7 +203,21 @@ export class EnvironmentLogsComponent implements OnInit {
         );
       },
       hidden$: () => this.isEnvCloud$.pipe(map((isCloud) => !isCloud))
-    }
+    },
+    ...this.harMenuItems.map((item) => ({
+      ...item,
+      hidden$: ({ logUuid }: logsDropdownMenuPayload) =>
+        this.store
+          .selectActiveEnvironmentLogs()
+          .pipe(
+            map(
+              (logs) =>
+                !logs.some(
+                  (log) => log.uuid === logUuid && isHarExportable(log)
+                )
+            )
+          )
+    }))
   ];
   public logOrigins: RadioItems = [
     {
@@ -213,6 +247,9 @@ export class EnvironmentLogsComponent implements OnInit {
     this.environmentLogsCount$ = this.store
       .selectActiveEnvironmentLogs()
       .pipe(map((logs) => logs.length));
+    this.hasExportableLogs$ = this.store
+      .selectActiveEnvironmentLogs()
+      .pipe(map((logs) => logs.some(isHarExportable)));
     this.environmentLogs$ = this.store.selectActiveEnvironmentLogs().pipe(
       combineLatestWith(
         this.logsFilter$,
