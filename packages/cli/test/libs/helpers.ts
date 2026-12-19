@@ -16,13 +16,14 @@ export const delay = (t: number): Promise<void> =>
  * @returns
  */
 export const spawnCli = (
-  args: string[]
+  args: string[],
+  env?: NodeJS.ProcessEnv
 ): Promise<{
   instance: ChildProcess;
   output: Promise<{ stdout: string; stderr: string }>;
 }> =>
   new Promise((resolve) => {
-    const instance = spawn('node', ['./bin/dev.js', ...args]);
+    const instance = spawn('node', ['./bin/dev.js', ...args], { env });
 
     const output = new Promise<{ stdout: string; stderr: string }>(
       (outputResolve) => {

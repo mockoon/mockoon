@@ -157,8 +157,8 @@ export default class Start extends Command {
     }),
     token: Flags.string({
       char: 'k',
-      description: 'Mockoon cloud access token',
-      env: 'MOCKOON_CLOUD_TOKEN'
+      description: 'Bearer token for HTTP(S) data URLs',
+      env: 'MOCKOON_PRO_TOKEN'
     }),
     'max-callback-depth': Flags.integer({
       description: `Maximum call stack depth for route responses with callback functions (default: ${defaultMaxCallbackDepth})`,
@@ -173,6 +173,8 @@ export default class Start extends Command {
 
   public async run(): Promise<void> {
     const { flags: userFlags } = await this.parse(Start);
+    const token = userFlags.token?.trim();
+    delete process.env['MOCKOON_PRO_TOKEN'];
     const adminApiTokens = this.resolveTokens(
       userFlags['admin-api-token'],
       userFlags.data.length
@@ -191,17 +193,6 @@ export default class Start extends Command {
         'Invalid Faker.js locale. See documentation for supported locales (https://github.com/mockoon/mockoon/blob/main/packages/cli/README.md#fakerjs-options).'
       );
     }
-    if (
-      userFlags.data.some(
-        (dataFilePath) =>
-          dataFilePath.startsWith(Config.cloudScheme) && !userFlags.token
-      )
-    ) {
-      this.error(
-        'A token is required to load cloud environments. Use the --token flag or set the MOCKOON_CLOUD_TOKEN environment variable.'
-      );
-    }
-
     try {
       for (const [index, dataFilePath] of userFlags.data.entries()) {
         const parsedEnvironment = await parseDataFile(
@@ -213,7 +204,7 @@ export default class Start extends Command {
             disableExternalRefs: userFlags['disable-external-refs']
           },
           userFlags.repair,
-          userFlags.token
+          token
         );
         const server = this.createServer({
           environment: parsedEnvironment.environment,
@@ -270,8 +261,7 @@ export default class Start extends Command {
                   proxy: userFlags.proxy as 'enabled' | 'disabled',
                   disableExternalRefs: userFlags['disable-external-refs']
                 },
-                userFlags.repair,
-                userFlags.token
+                userFlags.repair
               );
 
               server.stop();
