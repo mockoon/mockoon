@@ -364,6 +364,7 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
         envVarsPrefix: this.options.envVarsPrefix,
         adminApiAuthToken: this.adminApiAuthToken,
         adminApiCorsOrigins: this.options.adminApiCorsOrigins,
+        getEnvironment: () => this.environment,
         updateEnvironment: (environment: Environment) => {
           this.updateEnvironment(environment);
         }
@@ -419,6 +420,14 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
    */
   public updateEnvironment(environment: Environment): void {
     const previousDataBuckets = this.environment.data;
+
+    // Recreating a removed route with the same UUID starts a fresh sequence.
+    const routeIds = new Set(environment.routes.map((route) => route.uuid));
+    for (const uuid of Object.keys(this.requestNumbers)) {
+      if (!routeIds.has(uuid)) {
+        delete this.requestNumbers[uuid];
+      }
+    }
 
     this.environment = environment;
 
@@ -2659,6 +2668,12 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
   private regenerateWebSocketRoutes = () => {
     const previousWsRoutes = this.effectiveWebSocketRoutes;
     const newWsRoutes = this.computeEffectiveWebSocketRoutes();
+
+    // A standalone request listener has no HTTP server to handle upgrades.
+    // Keep the route list current in case start() is called later.
+    if (!this.serverInstance) {
+      return;
+    }
 
     // If there are no more WebSocket routes, stop listening to upgrade events
     if (previousWsRoutes.length > 0 && newWsRoutes.length === 0) {

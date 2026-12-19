@@ -1,8 +1,17 @@
 import {
   Environment,
   EnvironmentSchema,
+  Route,
+  RouteSchemaNoFix,
+  RouteType,
+  Transaction,
+  addRouteMutator,
   extractBearerToken,
-  Transaction
+  generateUUID,
+  pathMatch,
+  preparePath,
+  removeRouteMutator,
+  updateRouteMutator
 } from '@mockoon/commons';
 import { Express, Request, Response } from 'express';
 import { timingSafeEqual } from 'node:crypto';
@@ -30,6 +39,7 @@ export const createAdminEndpoint = (
     envVarsPrefix,
     adminApiAuthToken,
     adminApiCorsOrigins,
+    getEnvironment,
     updateEnvironment
   }: {
     statePurgeCallback: () => void;
@@ -44,6 +54,7 @@ export const createAdminEndpoint = (
     envVarsPrefix: string;
     adminApiAuthToken: string;
     adminApiCorsOrigins?: string[];
+    getEnvironment: () => Environment;
     updateEnvironment: (environment: Environment) => void;
   }
 ): void => {
@@ -464,21 +475,102 @@ export const createAdminEndpoint = (
   app.purge(`${adminApiPrefix}/data-buckets`, purgeDataBucketsHandler);
   app.post(`${adminApiPrefix}/data-buckets/purge`, purgeDataBucketsHandler);
 
-  /**
-   * Update the environment
-   *
-   * Note: not everything can be updated during runtime, only:
-   * - some environment properties (headers, proxy headers, latency, etc.)
-   * - route responses (headers, latency, status code, etc.)
-   * - some route properties (response mode)
-   *
-   * What cannot be updated:
-   * - route paths and methods
-   * - environment port, hostname, and proxy target
-   * - adding or removing routes
-   * - data buckets
-   * - callbacks
-   */
+  // Use the current environment on every request. It can be replaced by
+  // PUT /environment or by the desktop app while the server is running.
+  const routesPath = `${adminApiPrefix}/routes`;
+  const routePath = `${routesPath}/:uuid`;
+
+  app.get(routesPath, (req, res) => {
+    res.json(getEnvironment().routes);
+  });
+
+  app.get(routePath, (req, res) => {
+    const route = getEnvironment().routes.find(
+      (candidate) => candidate.uuid === req.params.uuid
+    );
+
+    if (!route) {
+      res.status(404).send({ message: 'Route not found' });
+
+      return;
+    }
+
+    res.json(route);
+  });
+
+  const writeRoute = (req: Request, res: Response) => {
+    const environment = getEnvironment();
+    const uuid = req.params['uuid'];
+    const { value, error } = RouteSchemaNoFix.validate({
+      uuid: uuid ?? generateUUID(),
+      ...req.body
+    });
+    const route: Route = value;
+
+    if (
+      error ||
+      (uuid && uuid !== route.uuid) ||
+      (route.type === RouteType.HTTP && !route.method) ||
+      !route.responses.length
+    ) {
+      res.status(400).send({ message: 'Invalid route definition' });
+
+      return;
+    }
+
+    try {
+      pathMatch(
+        preparePath(environment.endpointPrefix, route.endpoint).preparedPath
+      );
+    } catch {
+      res.status(400).send({ message: 'Invalid route path' });
+
+      return;
+    }
+
+    const exists = environment.routes.some((item) => item.uuid === route.uuid);
+    if (uuid && !exists) {
+      res.status(404).send({ message: 'Route not found' });
+
+      return;
+    }
+
+    if (
+      !uuid &&
+      (exists ||
+        environment.folders.some((folder) => folder.uuid === route.uuid))
+    ) {
+      res.status(409).send({ message: 'UUID already in use' });
+
+      return;
+    }
+
+    updateEnvironment(
+      uuid
+        ? updateRouteMutator(environment, route.uuid, route)
+        : addRouteMutator(environment, route, 'root')
+    );
+    res.status(uuid ? 200 : 201).json(route);
+  };
+
+  app.post(routesPath, writeRoute);
+  app.put(routePath, writeRoute);
+
+  app.delete(routePath, (req, res) => {
+    const environment = getEnvironment();
+    const uuid = req.params.uuid;
+
+    if (!environment.routes.some((route) => route.uuid === uuid)) {
+      res.status(404).send({ message: 'Route not found' });
+
+      return;
+    }
+
+    updateEnvironment(removeRouteMutator(environment, uuid));
+    res.status(204).end();
+  });
+
+  // Replace the running environment. Listener settings still require a restart.
   app.put(`${adminApiPrefix}/environment`, (req, res) => {
     try {
       const environment: Environment = EnvironmentSchema.validate(
