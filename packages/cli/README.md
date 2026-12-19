@@ -99,6 +99,17 @@ This command is retained for existing Mockoon Cloud customers. New team deployme
 
 ### Use an OpenAPI specification file
 
+Use `--openapi-examples` with `start` or `import` to prefer response examples
+over generated schemas. A response without examples still uses its schema.
+Examples without a schema are used even without this flag. When examples are
+preferred (or the route has only examples), responses are selected randomly
+across the route's responses, including different HTTP status codes.
+
+```sh
+mockoon-cli start --data ./openapi.yaml --openapi-examples
+mockoon-cli import --input ./openapi.yaml --output ./mockoon.json --openapi-examples
+```
+
 Another option is to directly pass an OpenAPI specification file as the `data` parameter. Mockoon supports both JSON and YAML formats in versions 2.0.0 and 3.0.0.
 
 > ⚠️ There is currently no equivalent between all the OpenAPI specifications and Mockoon's features ([more info](https://mockoon.com/docs/latest/openapi/openapi-specification-compatibility/)). If you want to run your Mockoon mock APIs with the CLI with all the features (templating, rules, etc.), you must use Mockoon's data files ([see above](#use-your-mockoon-environment-file)) directly, or you may lose part of your mock's behavior.
@@ -170,6 +181,7 @@ The mocks will run by default on the ports and hostnames specified in the files.
 |--max-callback-depth | Maximum call stack depth for route responses with callbacks (default: 100)|
 |--enable-route-metadata-headers | Add [route metadata headers](https://mockoon.com/docs/latest/response-configuration/response-headers/#mockoon-response-headers) to responses (UUID and response metadata) (default: false)|
 |--disable-external-refs | Disable fetching of external HTTP/HTTPS `$ref` references when loading OpenAPI specifications (default: false)|
+|--openapi-examples | Use examples instead of schemas when available, with random response selection (default: false)|
 |-h, --help | Show CLI help|
 
 **Examples**:
@@ -284,6 +296,7 @@ Note: This command is similar to the app's import feature, but it will not impor
 |-o, --output [required] |Generated Mockoon path and name (e.g. `./environment.json`)|
 |-p, --prettify |Prettify output|
 |--disable-external-refs |Disable fetching of external HTTP/HTTPS `$ref` references when importing OpenAPI specifications (default: false)|
+|--openapi-examples |Use examples instead of schemas when available, with random response selection (default: false)|
 |-h, --help |Show CLI help|
 
 **Examples**:

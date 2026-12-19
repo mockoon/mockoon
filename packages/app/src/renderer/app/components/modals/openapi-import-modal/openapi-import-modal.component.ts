@@ -77,7 +77,8 @@ export class OpenapiImportModalComponent {
   public importForm = new FormGroup({
     url: new FormControl<string>(''),
     file: new FormControl<File | null>(null),
-    content: new FormControl<string>('', { validators: [Validators.required] })
+    content: new FormControl<string>('', { validators: [Validators.required] }),
+    useExamples: new FormControl(false, { nonNullable: true })
   });
   public taskInProgress = signal(false);
   public modalPayload$ = this.uiService.getModalPayload$('openApiImport');
@@ -260,7 +261,8 @@ export class OpenapiImportModalComponent {
     from(
       converter.convertFromOpenAPI(
         this.importForm.get('content').value,
-        this.dataService.getNewEnvironmentPort()
+        this.dataService.getNewEnvironmentPort(),
+        { useExamples: this.importForm.controls.useExamples.value }
       )
     )
       .pipe(

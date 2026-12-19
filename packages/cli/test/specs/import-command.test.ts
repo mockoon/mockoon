@@ -1,4 +1,4 @@
-import { deepStrictEqual, ok } from 'node:assert';
+import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { after, before, describe, it } from 'node:test';
 import { spawnCli } from '../libs/helpers';
@@ -24,6 +24,29 @@ describe('Import command', () => {
 
   after(async () => {
     await rm('./tmp', { recursive: true });
+  });
+
+  it('imports examples instead of schemas with --openapi-examples', async () => {
+    const path = './tmp/import-examples.json';
+    const { output } = await spawnCli([
+      'import',
+      '--input',
+      '../commons/test/data/openapi/response-examples.yaml',
+      '--output',
+      path,
+      '--openapi-examples'
+    ]);
+    await output;
+    const environment = JSON.parse(await readFile(path, 'utf8'));
+    const route = environment.routes.find(
+      (entry) => entry.endpoint === 'examples'
+    );
+    deepStrictEqual(
+      route.responses.map((response) => JSON.parse(response.body)),
+      [{ source: 'first' }, { source: 'second' }]
+    );
+    strictEqual(route.responseMode, 'RANDOM');
+    await rm(path);
   });
 
   it('should import from JSON file', async () => {

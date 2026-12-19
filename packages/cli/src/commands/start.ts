@@ -164,6 +164,11 @@ export default class Start extends Command {
       description: `Maximum call stack depth for route responses with callback functions (default: ${defaultMaxCallbackDepth})`,
       default: defaultMaxCallbackDepth
     }),
+    'openapi-examples': Flags.boolean({
+      description:
+        'Use OpenAPI examples instead of schemas when available, with random response selection',
+      default: false
+    }),
     'disable-external-refs': Flags.boolean({
       description:
         'Disable fetching of external HTTP/HTTPS $ref references when loading OpenAPI specifications',
@@ -210,7 +215,8 @@ export default class Start extends Command {
             port: userFlags.port[index],
             hostname: userFlags.hostname[index],
             proxy: userFlags.proxy as 'enabled' | 'disabled',
-            disableExternalRefs: userFlags['disable-external-refs']
+            disableExternalRefs: userFlags['disable-external-refs'],
+            useExamples: userFlags['openapi-examples']
           },
           userFlags.repair,
           userFlags.token
@@ -268,7 +274,8 @@ export default class Start extends Command {
                   port: userFlags.port[index],
                   hostname: userFlags.hostname[index],
                   proxy: userFlags.proxy as 'enabled' | 'disabled',
-                  disableExternalRefs: userFlags['disable-external-refs']
+                  disableExternalRefs: userFlags['disable-external-refs'],
+                  useExamples: userFlags['openapi-examples']
                 },
                 userFlags.repair,
                 userFlags.token

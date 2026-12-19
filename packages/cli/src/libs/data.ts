@@ -133,6 +133,7 @@ export const parseDataFile = async (
     hostname?: string;
     proxy?: 'enabled' | 'disabled';
     disableExternalRefs?: boolean;
+    useExamples?: boolean;
   } = { port: undefined, hostname: undefined },
   repair = false,
   token?: string
@@ -144,7 +145,8 @@ export const parseDataFile = async (
 
   try {
     environment = await openAPIConverter.convertFromOpenAPI(data, undefined, {
-      disableExternalRefs: userOptions.disableExternalRefs
+      disableExternalRefs: userOptions.disableExternalRefs,
+      useExamples: userOptions.useExamples
     });
   } catch (openAPIError) {
     if (openAPIError instanceof Error) {
