@@ -81,7 +81,7 @@
     "@stylistic/eslint-plugin": "6.0.1",
     "@types/node": "26.6.11",
     "concurrently": "10.1.0",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-prettier": "5.5.7",
     "glob": "15.0.0",
