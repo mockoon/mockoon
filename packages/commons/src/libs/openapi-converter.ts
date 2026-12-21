@@ -782,7 +782,7 @@ export class OpenApiConverter {
     parameters: Record<string, OpenAPIV3.ServerVariableObject> | undefined
   ) {
     return str.replace(/{(\w+)}/gi, (searchValue, replaceValue) =>
-      parameters ? parameters[replaceValue].default : ''
+      parameters ? parameters[replaceValue].default.toString() : ''
     );
   }
 
