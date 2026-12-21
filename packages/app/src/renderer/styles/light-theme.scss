@@ -301,6 +301,13 @@ html[data-app-theme='light'] {
       'patch': var(--app-warning),
       'head': var(--app-purple),
       'options': #305a85,
+      'propfind': var(--app-secondary),
+      'proppatch': var(--app-secondary),
+      'move': var(--app-secondary),
+      'copy': var(--app-secondary),
+      'mkcol': var(--app-secondary),
+      'lock': var(--app-secondary),
+      'unlock': var(--app-secondary),
       'all': #356467,
       'crud': #256d7b,
       'ws': #a33772
