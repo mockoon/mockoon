@@ -4,6 +4,7 @@ import { User } from '@mockoon/cloud';
 import { Environment } from '@mockoon/commons';
 import {
   NgbDropdown,
+  NgbDropdownItem,
   NgbDropdownMenu,
   NgbDropdownToggle,
   NgbTooltip
@@ -18,6 +19,7 @@ import {
   EnvironmentStatus,
   ViewsNameType
 } from 'src/renderer/app/models/store.model';
+import { AppearanceService } from 'src/renderer/app/services/appearance.service';
 import { DeployService } from 'src/renderer/app/services/deploy.service';
 import { EnvironmentsService } from 'src/renderer/app/services/environments.service';
 import { MainApiService } from 'src/renderer/app/services/main-api.service';
@@ -41,6 +43,7 @@ import { PlanIndicatorComponent } from '../plan-indicator/plan-indicator.compone
     SvgComponent,
     TeamPresenceComponent,
     NgbDropdown,
+    NgbDropdownItem,
     NgbDropdownToggle,
     NgbDropdownMenu,
     AsyncPipe,
@@ -59,6 +62,7 @@ export class HeaderComponent implements OnInit {
   private workspaceService = inject(WorkspaceService);
   private mainApiService = inject(MainApiService);
 
+  public appearance = inject(AppearanceService);
   public activeEnvironment$: Observable<Environment>;
   public user$: Observable<User>;
   public activeView$: Observable<ViewsNameType>;

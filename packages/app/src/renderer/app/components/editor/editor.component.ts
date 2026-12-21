@@ -2,6 +2,7 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  effect,
   forwardRef,
   inject,
   Input,
@@ -22,7 +23,9 @@ import 'brace/mode/json.js';
 import 'brace/mode/text.js';
 import 'brace/mode/xml.js';
 import 'brace/mode/yaml.js';
+import { AppearanceService } from 'src/renderer/app/services/appearance.service';
 import '../../../assets/editor-theme.js';
+import '../../../assets/editor-light-theme.js';
 
 declare const ace: any;
 
@@ -46,6 +49,7 @@ export class EditorComponent
   implements ControlValueAccessor, OnInit, OnDestroy
 {
   private zone = inject(NgZone);
+  private appearance = inject(AppearanceService);
 
   @Output()
   public textChanged = new EventEmitter();
@@ -73,6 +77,15 @@ export class EditorComponent
       this._editor = ace['edit'](element);
     });
     this._editor.$blockScrolling = Infinity;
+
+    effect(() => {
+      const theme =
+        this.appearance.theme() === 'dark'
+          ? 'ace/theme/editor-theme'
+          : 'ace/theme/editor-light-theme';
+
+      this.zone.runOutsideAngular(() => this._editor.setTheme(theme));
+    });
 
     // Remove ctrl-p key binding to avoid conflict with command palette
     (this._editor.commands as any).removeCommand({
@@ -185,7 +198,6 @@ export class EditorComponent
 
   private init() {
     this.setOptions(this._options || {});
-    this._editor.setTheme('ace/theme/editor-theme');
     this.setMode(this._mode);
     this.setReadOnly(this._readOnly);
   }

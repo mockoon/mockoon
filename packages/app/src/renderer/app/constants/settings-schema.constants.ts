@@ -10,6 +10,7 @@ import {
 } from 'src/shared/models/settings.model';
 
 export const SettingsDefault: Settings = {
+  theme: 'dark',
   welcomeShown: false,
   apiUrl: '',
   maxLogsPerEnvironment: Config.defaultMaxLogsPerEnvironment,
@@ -43,6 +44,10 @@ export const SettingsDefault: Settings = {
 };
 
 export const SettingsSchema = Joi.object<Settings, true>({
+  theme: Joi.string()
+    .valid('dark', 'light')
+    .default(SettingsDefault.theme)
+    .failover(SettingsDefault.theme),
   welcomeShown: Joi.boolean().failover(SettingsDefault.welcomeShown).required(),
   apiUrl: Joi.string().allow('').failover(SettingsDefault.apiUrl).required(),
   maxLogsPerEnvironment: Joi.number()
