@@ -1,0 +1,52 @@
+openapi: 3.0.0
+info:
+  title: Response examples
+  version: 1.0.0
+paths:
+  /examples:
+    get:
+      responses:
+        '200':
+          description: Success examples
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source:
+                    type: string
+                    enum: [schema]
+              examples:
+                first:
+                  value: { source: first }
+                second:
+                  value: { source: second }
+  /examples-only:
+    get:
+      responses:
+        '200':
+          description: Examples without a schema
+          content:
+            application/json:
+              examples:
+                first:
+                  value: { source: first }
+                second:
+                  value: { source: second }
+  /statuses:
+    get:
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              examples:
+                found:
+                  value: { found: true }
+        '404':
+          description: Missing
+          content:
+            application/json:
+              examples:
+                missing:
+                  value: { found: false }

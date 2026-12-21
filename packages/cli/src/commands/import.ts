@@ -28,6 +28,11 @@ export default class Import extends Command {
       description: 'Prettify output',
       default: false
     }),
+    'openapi-examples': Flags.boolean({
+      description:
+        'Use OpenAPI examples instead of schemas when available, with random response selection',
+      default: false
+    }),
     'disable-external-refs': Flags.boolean({
       description:
         'Disable fetching of external HTTP/HTTPS $ref references when importing OpenAPI specifications',
@@ -40,7 +45,8 @@ export default class Import extends Command {
 
     try {
       const parsedEnvironment = await parseDataFile(userFlags.input, {
-        disableExternalRefs: userFlags['disable-external-refs']
+        disableExternalRefs: userFlags['disable-external-refs'],
+        useExamples: userFlags['openapi-examples']
       });
 
       const data: string = JSON.stringify(
