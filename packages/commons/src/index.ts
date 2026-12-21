@@ -14,6 +14,7 @@ export * from './models/migrations.model';
 export * from './models/reorder.model';
 export * from './models/route.model';
 export * from './models/server.model';
+export * from './utils/header-redaction';
 export * from './utils/mutator-utils';
 export * from './utils/templating-utils';
 export * from './utils/utils';

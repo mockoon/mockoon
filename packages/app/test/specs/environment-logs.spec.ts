@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
-import { readClipboard } from '../libs/electron-mocks';
+import { resolve } from 'path';
+import { mockSaveDialog, readClipboard } from '../libs/electron-mocks';
 import environments from '../libs/environments';
 import environmentsLogs from '../libs/environments-logs';
 import http from '../libs/http';
@@ -51,6 +52,23 @@ const binaryCall: HttpCall = {
     status: 200,
     statusMessage: 'OK'
   }
+};
+
+const readHar = async (filePath: string) => {
+  let contents = '';
+  await browser.waitUntil(async () => {
+    contents = await fs.readFile(filePath, 'utf8').catch((error) => {
+      if (error.code !== 'ENOENT') {
+        throw error;
+      }
+
+      return '';
+    });
+
+    return contents.length > 0;
+  });
+
+  return JSON.parse(contents);
 };
 
 const envReset = async () => {
@@ -161,6 +179,64 @@ describe('Environment logs', () => {
         expect(clipboardContent).toEqual(
           'curl --location --request GET "http://localhost:3000/prefix/endpoint/1?param1=value&param2[]=value1&param2[]=value2&param3[prop1]=value1&param3[prop2]=value2" --header "connection: keep-alive" --header "host: localhost:3000" --data-binary "requestbody"'
         );
+      });
+
+      it('should save one redacted log as HAR', async () => {
+        const filePath = resolve('./tmp/storage/get-prefix-endpoint-1.har');
+        await mockSaveDialog(filePath);
+        await $(
+          '.environment-logs-column .menu-list .nav-item:first-child .dropdown-toggle'
+        ).click();
+        await $('.dropdown-menu.show').$('button=Export as HAR').click();
+
+        const har = await readHar(filePath);
+        expect(har.log.version).toBe('1.2');
+        expect(har.log.entries.length).toBe(1);
+        const [entry] = har.log.entries;
+        expect(entry.request.method).toBe('GET');
+        expect(entry.request.url).toBe(
+          'http://localhost:3000/prefix/endpoint/1'
+        );
+        expect(entry.request.headers).toContainEqual({
+          name: 'connection',
+          value: 'keep-alive'
+        });
+        expect(entry.response.headers).toContainEqual({
+          name: 'content-type',
+          value: 'text/plain; charset=utf-8'
+        });
+        expect(entry.request.postData).toBeUndefined();
+        expect(entry.response.content.text).toBeUndefined();
+      });
+
+      it('should save request bodies only after confirming the bulk export', async () => {
+        const filePath = resolve('./tmp/storage/mockoon-logs.har');
+        await mockSaveDialog(filePath);
+        await $('#export-all-logs-dropdown .dropdown-toggle').click();
+        const menu = $('.dropdown-menu.show');
+        await menu.$('button=Export HAR with sensitive data').click();
+        const confirm = menu.$('button=Confirm export with sensitive data');
+        await confirm.waitForDisplayed();
+        await expect(fs.access(filePath)).rejects.toMatchObject({
+          code: 'ENOENT'
+        });
+        await confirm.click();
+
+        const har = await readHar(filePath);
+        expect(har.log.entries.length).toBe(1);
+        const [entry] = har.log.entries;
+        expect(entry.request.postData.text).toBe('requestbody');
+        expect(new URL(entry.request.url).search).toBe(
+          new URL(endpointCall.path, 'http://localhost:3000').search
+        );
+        expect(entry.request.queryString).toEqual([
+          { name: 'param1', value: 'value' },
+          { name: 'param2[]', value: 'value1' },
+          { name: 'param2[]', value: 'value2' },
+          { name: 'param3[prop1]', value: 'value1' },
+          { name: 'param3[prop2]', value: 'value2' }
+        ]);
+        expect(entry.response.content.text).toBe('responsebody');
       });
 
       it('should verify response tab content', async () => {

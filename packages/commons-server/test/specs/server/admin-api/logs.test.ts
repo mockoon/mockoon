@@ -76,6 +76,15 @@ describe('Admin API: logs', () => {
     strictEqual(logs.length, 0);
   });
 
+  it('should retain the encoded request query in logs', async () => {
+    const query = 'q=%2520&tag=one&tag=two&filter%5Bstate%5D=open';
+    await fetch(`${url}/test?${query}`);
+
+    const logs = await (await adminFetch(url, '/mockoon-admin/logs')).json();
+
+    strictEqual(logs[logs.length - 1].request.query, query);
+  });
+
   it('should redact sensitive request headers in logs', async () => {
     await fetch(`${url}/test`, {
       headers: {

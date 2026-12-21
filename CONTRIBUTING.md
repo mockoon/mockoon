@@ -157,6 +157,69 @@ All tests will also be run on each commit or pull request in the CI environment.
 
 > ℹ️ Note: Since update v7.0.0 where dependencies were updated (especially Webdriverio and Electron 29), running the desktop tests against an unpackaged version of the application using the `node_modules` binary (e.g. `node_modules/.bin/electron app=dist/app.js`) is not working anymore.
 
+### Simulate CI locally with Docker
+
+If you cannot trigger GitHub Actions (for example on a private security fork), you can simulate the Linux PR checks from `./.github/workflows/ci.yml` locally using Docker (`./scripts/ci.Dockerfile` and `./scripts/run-ci.sh`).
+
+This runs the checks in a clean Node `24.15.0` Linux container with `Xvfb` for the desktop tests (Windows and macOS jobs are excluded). Your repository is mounted read-only and copied into the container without `node_modules` or build outputs, so your local development dependencies remain untouched.
+
+1. **Build the CI image once** from the monorepo root:
+
+   ```bash
+   docker build -f scripts/ci.Dockerfile -t mockoon-ci ./scripts
+   ```
+
+2. **Run all checks and tests automatically** (`lint`, `format`, `libs`, `serverless`, `cli`, and all Linux `desktop` tests — `all` is the default):
+
+   - Linux / macOS:
+
+     ```bash
+     docker run --rm --shm-size=1g -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm -v mockoon-ci-cache:/root/.cache mockoon-ci
+     ```
+
+   - Windows (Git Bash):
+
+     ```bash
+     MSYS_NO_PATHCONV=1 docker run --rm --shm-size=1g -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm -v mockoon-ci-cache:/root/.cache mockoon-ci
+     ```
+
+   - Windows (PowerShell):
+
+     ```powershell
+     docker run --rm --shm-size=1g -v "${PWD}:/src:ro" -v mockoon-ci-npm:/root/.npm -v mockoon-ci-cache:/root/.cache mockoon-ci
+     ```
+
+   > 💡 `--shm-size=1g` gives Chromium/Electron enough shared memory, and the two named volumes cache npm packages and Electron downloads between runs. In Git Bash on Windows, `MSYS_NO_PATHCONV=1` prevents MSYS2 from rewriting `-v "$(pwd):/src:ro"`.
+
+3. **Run only one job or only one desktop test** by adding a target (and optional arguments) at the end of the `docker run` command:
+
+   - Run only one job (`lint`, `libs`, `serverless`, `cli`, `desktop`, or `desktop-smoke`):
+
+     ```bash
+     # Git Bash on Windows (omit MSYS_NO_PATHCONV=1 on Linux/macOS)
+     MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm mockoon-ci lint
+     MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm mockoon-ci libs
+     MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm mockoon-ci cli
+     MSYS_NO_PATHCONV=1 docker run --rm --shm-size=1g -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm -v mockoon-ci-cache:/root/.cache mockoon-ci desktop
+     ```
+
+   - Run only one desktop test file (passes `--spec` to WebdriverIO):
+
+     ```bash
+     MSYS_NO_PATHCONV=1 docker run --rm --shm-size=1g -v "$(pwd):/src:ro" -v mockoon-ci-npm:/root/.npm -v mockoon-ci-cache:/root/.cache mockoon-ci desktop --spec "basic-calls.spec.ts"
+     ```
+
+   - Available targets:
+     - `all` *(default)* — runs `lint`, `format`, `libs`, `serverless`, `cli`, and all Linux `desktop` tests
+     - `lint` — ESLint and Prettier checks
+     - `libs` — build and test `@mockoon/commons` and `@mockoon/commons-server`
+     - `serverless` — build and test `@mockoon/serverless`
+     - `cli` — build and test `@mockoon/cli`
+     - `desktop` — build, package (`linux-unpacked`), and run Linux WebdriverIO desktop tests (forwards extra arguments such as `--spec "filename.spec.ts"` or `--shard=1/4`)
+     - `desktop-smoke` — shortcut for `desktop --spec "basic-calls.spec.ts"`
+
+   > ℹ️ Note: GitHub Actions also runs `test-libs` and `test-cli` on a Node version matrix (`18`, `20`, `22`, `24`, `26`); this container uses Node `24.15.0` to match the lint, serverless, and Linux desktop jobs.
+
 ## Open a pull request
 
 Open a pull request to be merged in the `main` branch. All branches should start from `main` and must be merged into `main`. Ask one maintainer to review the code.
