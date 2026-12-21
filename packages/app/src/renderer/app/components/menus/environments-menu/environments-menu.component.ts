@@ -349,20 +349,13 @@ export class EnvironmentsMenuComponent {
       }
     },
     {
-      label: 'Self-host with CLI',
+      label: 'Run with the CLI',
       icon: 'code',
       twoSteps: false,
-      disabled$: () =>
-        this.store
-          .select('user')
-          .pipe(
-            map(
-              (user) => !user || user?.plan === 'FREE' || user?.plan === 'SOLO'
-            )
-          ),
-      hidden$: () => this.settingsService.selectIsSelfHosted(),
-      disabledLabel$: () =>
-        of('Self-host with CLI (Team and Enterprise plans only)'),
+      hidden$: () =>
+        this.settingsService
+          .selectIsSelfHosted()
+          .pipe(map((isSelfHosted) => !isSelfHosted)),
       action: ({ environmentUuid }: dropdownMenuPayload) => {
         this.uiService.openModal('selfHostingInstructions', environmentUuid);
       }

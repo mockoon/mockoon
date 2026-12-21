@@ -7,7 +7,6 @@ import {
   repairRefs
 } from '@mockoon/commons';
 import { promises as fs } from 'fs';
-import { Config } from '../config';
 import { CLIMessages } from '../constants/cli-messages.constants';
 import { confirm } from './utils';
 
@@ -63,13 +62,12 @@ const migrateAndValidateEnvironment = async (
 };
 
 /**
- * Load a file from the filesystem or a URL. If a cloud URL is provided,
- * it will fetch the environment from the API.
+ * Load a file from the filesystem or a URL.
  * If parse is true, it will also parse the file content as JSON.
  *
  * @param filePath - path or URL to the file
  * @param parse - set to false to return raw file content
- * @param token - optional token for authenticating cloud requests
+ * @param token - optional bearer token for HTTP(S) requests
  * @returns
  */
 export const loadFile = async <T extends boolean>(
@@ -80,31 +78,55 @@ export const loadFile = async <T extends boolean>(
   try {
     let data: any;
 
-    if (filePath.startsWith('http')) {
-      data = await (await fetch(filePath)).text();
-    } else if (filePath.startsWith(Config.cloudScheme)) {
-      const environmentId = filePath.replace(Config.cloudScheme, '');
-      const response = await fetch(`${Config.cloudApiUrl}/${environmentId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`
+    if (/^https?:\/\//i.test(filePath)) {
+      if (token) {
+        const { protocol, hostname } = new URL(filePath);
+        const loopback =
+          hostname === 'localhost' ||
+          hostname === '[::1]' ||
+          /^127(?:\.\d+){3}$/.test(hostname);
+        if (protocol !== 'https:' && !loopback) {
+          throw new Error(
+            'A token requires an HTTPS data URL or a loopback HTTP URL.'
+          );
         }
-      });
-
-      if (!response.ok) {
-        let message: string;
-
-        if (response.status === 401 || response.status === 403) {
-          message = `Failed to load cloud environment ${environmentId}: unauthorized access (invalid or expired token, or insufficient permissions).`;
-        } else if (response.status === 404) {
-          message = `Failed to load cloud environment ${environmentId}: environment not found or you do not have access to it.`;
-        } else {
-          message = `Failed to load cloud environment ${environmentId}: ${response.status} ${response.statusText}`;
-        }
-
-        throw new Error(message);
       }
-
+      const response = token
+        ? await fetch(filePath, {
+            headers: { Authorization: `Bearer ${token}` },
+            redirect: 'manual'
+          }).catch(() => {
+            throw new Error(
+              'Could not fetch the data URL with the provided token.'
+            );
+          })
+        : await fetch(filePath);
+      if (token && [301, 302, 303, 307, 308].includes(response.status)) {
+        throw new Error(
+          'Authenticated data requests do not follow redirects. Use the final data URL.'
+        );
+      }
+      if (!response.ok) {
+        switch (response.status) {
+          case 401:
+            throw new Error('Authentication failed (401).');
+          case 403:
+            throw new Error(
+              'Access denied (403). Check that the token grants access to this URL.'
+            );
+          case 404:
+            throw new Error(
+              'Data not found (404). Check the URL and your access to it.'
+            );
+          default:
+            throw new Error(`Data request returned HTTP ${response.status}.`);
+        }
+      }
       data = await response.text();
+    } else if (filePath.startsWith('cloud://')) {
+      throw new Error(
+        'Cloud URLs are no longer supported. Use a local file or an HTTP(S) URL.'
+      );
     } else {
       data = await fs.readFile(filePath, { encoding: 'utf-8' });
     }

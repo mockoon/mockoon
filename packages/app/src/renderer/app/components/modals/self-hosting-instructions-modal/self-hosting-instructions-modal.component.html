@@ -1,55 +1,66 @@
 @let environment = environment$ | async;
 @let cliCommand = cliCommand$ | async;
+@let apiUrl = apiUrl$ | async;
+@let isOwner = isOwner$ | async;
 
 <div class="modal-header">
-  <h4 class="modal-title">Self-host "{{ environment?.name }}" with the CLI</h4>
+  <h4 class="modal-title">Run "{{ environment?.name }}" with the CLI</h4>
 </div>
 <div class="modal-body">
   <p>
     You can run this remote environment on your own infrastructure using Mockoon
-    CLI (<a [href]="cloudDeployCliPull" target="_blank"
+    CLI (<a [href]="automationDocsUrl" target="_blank" rel="noopener"
       >Learn more<app-svg icon="open_in_new" class="ps-2" /></a
     >). Follow the steps below to get started:
   </p>
 
-  <h5 class="mt-3">1. Create an access token</h5>
+  <h5 class="mt-3">1. Get an automation token</h5>
   <p class="mb-2">
-    Go to your account management and create an access token. Only the
-    <code>environments:read</code> scope is required to run the environment
-    using the CLI.
+    @if (isOwner) {
+      Create an automation token in the Pro dashboard.
+    } @else {
+      Ask an owner for an automation token.
+    }
+    It needs <code>environments:read</code> and access to this environment's
+    workspace.
   </p>
-  <p>
-    <a [href]="accountAuthenticationUrl" target="_blank">
-      Open authentication settings<app-svg icon="open_in_new" class="ps-2" />
-    </a>
-  </p>
+  @if (isOwner) {
+    <p>
+      <a [href]="apiUrl + '/users/automation'" target="_blank" rel="noopener">
+        Open Pro automation settings<app-svg icon="open_in_new" class="ps-2" />
+      </a>
+    </p>
+  }
 
   <h5 class="mt-3">2. Start the mock with the CLI</h5>
   <p class="mb-2">
-    Use the following command and replace <code>&lt;YOUR_TOKEN&gt;</code> with
-    the token you created:
+    Set <code class="user-select-all">MOCKOON_PRO_TOKEN</code> in your shell
+    environment or CI secret settings, or use the
+    <code class="user-select-all">--token</code> flag, then run:
   </p>
-  <div class="d-flex align-items-center gap-2">
-    <div class="flex-grow-1 user-select-all">
-      <code class="d-block p-3">{{ cliCommand }}</code>
+  @if (cliCommand) {
+    <div class="d-flex align-items-center gap-2">
+      <div class="flex-grow-1 user-select-all">
+        <code class="d-block p-3 text-break">{{ cliCommand }}</code>
+      </div>
+      <div>
+        <button
+          type="button"
+          class="btn btn-icon btn-link"
+          ngbTooltip="Click to copy"
+          (click)="copy(cliCommand)"
+        >
+          <app-svg icon="content_copy" />
+        </button>
+      </div>
     </div>
-    <div>
-      <button
-        type="button"
-        class="btn btn-icon btn-link"
-        ngbTooltip="Click to copy"
-        (click)="copy(cliCommand)"
-      >
-        <app-svg icon="content_copy" />
-      </button>
-    </div>
-  </div>
-
-  <p class="mt-3 mb-0 fst-italic">
-    Tip: you can also export your token as an environment variable
-    <code class="user-select-all">MOCKOON_CLOUD_TOKEN</code>, then omit the
-    <code>--token</code> flag.
-  </p>
+  } @else if (apiUrl && environment) {
+    <p class="mb-0">
+      The CLI requires HTTPS for this hostname when using a token. Use an HTTPS
+      Pro URL or a loopback URL such as <code>http://localhost</code> if your
+      instance serves it.
+    </p>
+  }
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-primary modal-close" (click)="close()">
