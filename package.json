@@ -101,7 +101,7 @@
     "msgpackr-extract@3.0.7": true,
     "lmdb@3.5.9": true,
     "@firebase/util@1.15.4": true,
-    "edgedriver@6.3.1": true,
-    "geckodriver@6.1.1": true
+    "edgedriver@8.0.0": true,
+    "geckodriver@8.0.0": true
   }
 }
