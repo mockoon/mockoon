@@ -222,6 +222,81 @@ describe('Requests', () => {
         b: 'hello this is %21=4'
       });
     });
+
+    it('should fall back to raw cookie value when percent-encoding is malformed', () => {
+      const req = {
+        headers: {
+          cookie: 'a=1; bad=%E0%A4%A; c=hello%20world'
+        },
+        route: { path: '' }
+      } as Request;
+      const result = fromWsRequest(req, {
+        endpoint: 'api/path1/test'
+      } as Route);
+      deepStrictEqual(result.cookies, {
+        a: '1',
+        bad: '%E0%A4%A',
+        c: 'hello world'
+      });
+    });
+
+    it('should fall back to raw message when JSON or XML payload is malformed', () => {
+      const jsonReq = {
+        url: 'api/path1/test',
+        headers: {
+          'content-type': 'application/json'
+        } as NodeJS.Dict<string | string[]>,
+        route: { path: '' }
+      } as Request;
+      const jsonResult = fromWsRequest(
+        jsonReq,
+        { endpoint: 'api/path1/test' } as Route,
+        '{invalid'
+      );
+      strictEqual(jsonResult.body, '{invalid');
+      strictEqual(jsonResult.stringBody, '{invalid');
+
+      const xmlReq = {
+        url: 'api/path1/test',
+        headers: {
+          'content-type': 'application/xml'
+        } as NodeJS.Dict<string | string[]>,
+        route: { path: '' }
+      } as Request;
+      const xmlResult = fromWsRequest(
+        xmlReq,
+        { endpoint: 'api/path1/test' } as Route,
+        '<a></b>'
+      );
+      strictEqual(xmlResult.body, '<a></b>');
+      strictEqual(xmlResult.stringBody, '<a></b>');
+    });
+
+    it('should preserve falsy parsed JSON payloads', () => {
+      const req = {
+        url: 'api/path1/test',
+        body: { previous: true },
+        headers: {
+          'content-type': 'application/json'
+        } as NodeJS.Dict<string | string[]>,
+        route: { path: '' }
+      } as Request;
+
+      strictEqual(
+        fromWsRequest(req, { endpoint: 'api/path1/test' } as Route, 'false')
+          .body,
+        false
+      );
+      strictEqual(
+        fromWsRequest(req, { endpoint: 'api/path1/test' } as Route, '0').body,
+        0
+      );
+      strictEqual(
+        fromWsRequest(req, { endpoint: 'api/path1/test' } as Route, 'null')
+          .body,
+        null
+      );
+    });
   });
 
   describe('fromServerRequest', () => {
@@ -310,6 +385,26 @@ describe('Requests', () => {
 
       deepStrictEqual(result.body, { a: 1, text: 'hello' });
       strictEqual(result.stringBody, JSON.stringify({ a: 1, text: 'hello' }));
+    });
+
+    it('should preserve falsy parsed JSON payloads', () => {
+      const req = fromWsRequest(
+        {
+          url: 'api/path1/test',
+          body: { previous: true },
+          headers: {
+            'content-type': 'application/json'
+          } as NodeJS.Dict<string | string[]>,
+          route: { path: '' }
+        } as Request,
+        {
+          endpoint: 'api/path1/test'
+        } as Route
+      );
+
+      strictEqual(fromServerRequest(req, 'false').body, false);
+      strictEqual(fromServerRequest(req, '0').body, 0);
+      strictEqual(fromServerRequest(req, 'null').body, null);
     });
   });
 });
