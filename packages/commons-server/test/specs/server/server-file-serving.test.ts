@@ -6,11 +6,26 @@ import {
   ServerErrorCodes
 } from '@mockoon/commons';
 import { equal, ok, throws } from 'node:assert';
-import { ReadStream, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  ReadStream,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs';
 import { get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join, parse as pathParse, resolve as pathResolve } from 'node:path';
+import {
+  join,
+  join as pathJoin,
+  parse as pathParse,
+  resolve as pathResolve
+} from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { WebSocket } from 'ws';
 import { MockoonServer } from '../../../src';
 import { ServerRequest } from '../../../src/libs/requests';
 
@@ -305,6 +320,213 @@ describe('Server file serving', () => {
           ),
         /outside of the original static base directory/
       );
+    });
+
+    it('should block templated paths escaping the allowed base directory through a symlink', () => {
+      const tempRoot = realpathSync(
+        mkdtempSync(pathJoin(tmpdir(), 'mockoon-symlink-test-'))
+      );
+      const baseDir = pathJoin(tempRoot, 'public');
+      const outsideDir = pathJoin(tempRoot, 'outside');
+      const symlinkDir = pathJoin(baseDir, 'escape');
+
+      try {
+        mkdirSync(baseDir, { recursive: true });
+        mkdirSync(outsideDir, { recursive: true });
+        writeFileSync(pathJoin(baseDir, 'allowed.txt'), 'ok', 'utf-8');
+        writeFileSync(pathJoin(baseDir, '..inside.txt'), 'dots', 'utf-8');
+        writeFileSync(pathJoin(outsideDir, 'secret.txt'), 'secret', 'utf-8');
+        symlinkSync(
+          outsideDir,
+          symlinkDir,
+          process.platform === 'win32' ? 'junction' : 'dir'
+        );
+
+        const server = new MockoonServer(environment, {
+          environmentDirectory: baseDir
+        });
+
+        equal(
+          callGetSafeFilePath(
+            server,
+            `./{{queryParam 'name'}}`,
+            buildRequest({ name: 'allowed.txt' })
+          ),
+          pathResolve(baseDir, 'allowed.txt')
+        );
+
+        equal(
+          callGetSafeFilePath(
+            server,
+            `./{{queryParam 'name'}}`,
+            buildRequest({ name: '..inside.txt' })
+          ),
+          pathResolve(baseDir, '..inside.txt')
+        );
+
+        throws(
+          () =>
+            callGetSafeFilePath(
+              server,
+              `./{{queryParam 'name'}}`,
+              buildRequest({ name: 'escape/secret.txt' })
+            ),
+          /outside of the allowed base directory/
+        );
+      } finally {
+        rmSync(tempRoot, { recursive: true, force: true });
+      }
+    });
+
+    it('should preserve rendered filename metadata and templating for in-base symlinks, preserve fallbackTo404 on ENAMETOOLONG, and handle WS file errors', async () => {
+      const tempRoot = realpathSync(
+        mkdtempSync(pathJoin(tmpdir(), 'mockoon-templated-edge-'))
+      );
+      const baseDir = pathJoin(tempRoot, 'public');
+      const targetBin = pathJoin(baseDir, 'payload.bin');
+      const symlinkJson = pathJoin(baseDir, 'response.json');
+      let canSymlinkFiles = true;
+
+      try {
+        mkdirSync(baseDir, { recursive: true });
+        writeFileSync(targetBin, '{"value":"{{queryParam \'v\'}}"}', 'utf-8');
+
+        try {
+          symlinkSync(targetBin, symlinkJson);
+        } catch (error: unknown) {
+          if ((error as NodeJS.ErrnoException)?.code === 'EPERM') {
+            canSymlinkFiles = false;
+          } else {
+            throw error;
+          }
+        }
+
+        const env: Environment = {
+          ...environment,
+          port: 3015,
+          headers: [],
+          rootChildren: [
+            { type: 'route', uuid: 'r-symlink' },
+            { type: 'route', uuid: 'r-fallback' },
+            { type: 'route', uuid: 'r-ws-file' }
+          ],
+          routes: [
+            {
+              ...environment.routes[0],
+              uuid: 'r-symlink',
+              endpoint: 'symlink',
+              responses: [
+                {
+                  ...environment.routes[0].responses[0],
+                  filePath: "./{{queryParam 'name'}}",
+                  sendFileAsBody: false,
+                  disableTemplating: false
+                }
+              ]
+            },
+            {
+              ...environment.routes[0],
+              uuid: 'r-fallback',
+              endpoint: 'fallback',
+              responses: [
+                {
+                  ...environment.routes[0].responses[0],
+                  filePath: "./{{queryParam 'name'}}.txt",
+                  fallbackTo404: true,
+                  body: 'fallback ok'
+                }
+              ]
+            },
+            {
+              ...environment.routes[0],
+              uuid: 'r-ws-file',
+              type: RouteType.WS,
+              endpoint: 'ws-file',
+              responses: [
+                {
+                  ...environment.routes[0].responses[0],
+                  filePath: "./{{queryParam 'name'}}.txt"
+                }
+              ]
+            }
+          ]
+        };
+
+        const server = new MockoonServer(env, {
+          environmentDirectory: baseDir
+        });
+        const emittedErrors: ServerErrorCodes[] = [];
+
+        server.on('error', (code) => {
+          emittedErrors.push(code);
+        });
+
+        await new Promise<void>((resolve, reject) => {
+          const onError = (code: ServerErrorCodes) => reject(new Error(code));
+          server.once('error', onError);
+          server.once('started', () => {
+            server.off('error', onError);
+            resolve();
+          });
+          server.start();
+        });
+
+        try {
+          if (canSymlinkFiles) {
+            const symlinkRes = await fetch(
+              'http://localhost:3015/symlink?name=response.json&v=ok'
+            );
+            equal(symlinkRes.status, 200);
+            equal(
+              symlinkRes.headers.get('content-disposition'),
+              'attachment; filename="response.json"'
+            );
+            equal(
+              symlinkRes.headers.get('content-type'),
+              'application/json; charset=utf-8'
+            );
+            equal(await symlinkRes.text(), '{"value":"ok"}');
+          }
+
+          const longName = 'a'.repeat(300);
+          const longRes = await fetch(
+            `http://localhost:3015/fallback?name=${longName}`
+          );
+          equal(longRes.status, 404);
+          equal(await longRes.text(), 'fallback ok');
+
+          const traversalRes = await fetch(
+            'http://localhost:3015/fallback?name=../secret'
+          );
+          equal(traversalRes.status, 200);
+          ok(
+            (await traversalRes.text()).includes(
+              'Error while serving the content'
+            )
+          );
+
+          const wsMessage = await new Promise<string>((resolve, reject) => {
+            const client = new WebSocket(
+              `ws://localhost:3015/ws-file?name=${longName}`
+            );
+
+            client.on('open', () => {
+              client.send('hi');
+            });
+            client.on('message', (data) => {
+              resolve(data.toString());
+            });
+            client.on('error', reject);
+          });
+
+          ok(wsMessage.includes('Status: 500, File reading error!'));
+          ok(emittedErrors.includes(ServerErrorCodes.ROUTE_FILE_SERVING_ERROR));
+        } finally {
+          server.stop();
+        }
+      } finally {
+        rmSync(tempRoot, { recursive: true, force: true });
+      }
     });
   });
 

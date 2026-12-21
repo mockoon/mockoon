@@ -380,7 +380,7 @@ export const buildResponseLabel = (
     label = `CRUD operations`;
   }
 
-  label += `&nbsp;&nbsp;${routeResponse.label}`;
+  label += `\u00A0\u00A0${routeResponse.label}`;
 
   return label;
 };

@@ -243,16 +243,15 @@
               @if (activeRouteResponse) {
                 <div class="dropdown-toggle-label">
                   <div class="d-flex">
-                    <div
-                      class="text-truncate me-2"
-                      [innerHTML]="
+                    <div class="text-truncate me-2">
+                      {{
                         buildResponseLabel(
                           activeRoute.type,
                           activeRouteResponseIndex,
                           activeRouteResponse
                         )
-                      "
-                    ></div>
+                      }}
+                    </div>
 
                     <div class="d-flex align-items-center ms-auto">
                       <ng-container
@@ -326,14 +325,14 @@
                           routeResponsesDropdown
                         )
                       "
-                      [innerHTML]="
+                    >
+                      {{
                         buildResponseLabel(
                           activeRoute.type,
                           routeResponse.originalIndex,
                           routeResponse
                         )
-                      "
-                    >
+                      }}
                     </span>
 
                     <ng-container

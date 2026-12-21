@@ -38,7 +38,11 @@
         [class]="{ active: commandIndex === focusedItemIndex }"
         (click)="onCommandActivate($event, command)"
       >
-        <span [innerHTML]="command.labelDelimited || command.label"></span>
+        @if (command.labelDelimited) {
+          <span [innerHTML]="command.labelDelimited"></span>
+        } @else {
+          <span>{{ command.label }}</span>
+        }
         @if (!isWeb) {
           <span class="ms-auto" [innerHTML]="command.shortcut$ | async"></span>
         }

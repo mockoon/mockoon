@@ -176,7 +176,7 @@ export class EnvironmentCallbacksComponent {
       action: ({ environmentUuid, filePath }: fileDropdownMenuPayload) => {
         const environmentPath = this.store.getEnvironmentPath(environmentUuid);
 
-        this.mainApiService.send('APP_OPEN_FILE', filePath, environmentPath);
+        this.mainApiService.send('APP_SHOW_FILE', filePath, environmentPath);
       }
     },
     {
