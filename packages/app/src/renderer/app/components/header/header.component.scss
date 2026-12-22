@@ -2,4 +2,15 @@
 
 .header {
   background-color: $gray-900;
+  container-type: inline-size;
+}
+
+@container (max-width: 980px) {
+  .nav-tabs .nav-link {
+    padding-inline: 0.5rem;
+
+    > app-svg {
+      display: none;
+    }
+  }
 }

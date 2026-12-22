@@ -10,5 +10,5 @@
 }
 
 .callbacks-menu .nav.flex-column .nav-link.selected {
-  background-color: darken($custom-gray, 12%);
+  background-color: var(--app-selection, #{darken($custom-gray, 12%)});
 }

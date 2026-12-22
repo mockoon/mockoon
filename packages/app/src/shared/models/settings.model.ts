@@ -23,7 +23,10 @@ export type RecentLocalEnvironment = {
   path: string;
 };
 
+export type AppTheme = 'dark' | 'light';
+
 export type Settings = {
+  theme: AppTheme;
   welcomeShown: boolean;
   apiUrl: string;
   maxLogsPerEnvironment: number;

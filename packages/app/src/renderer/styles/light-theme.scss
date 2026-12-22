@@ -1,0 +1,474 @@
+html[data-app-theme='light'] {
+  color-scheme: light;
+  --app-navigation: #f0f3f4;
+  --app-panel: #f6f7f7;
+  --app-canvas: #fdfdf9;
+  --app-input: #fafbfa;
+  --app-text: #354047;
+  --app-secondary: #56636b;
+  --app-border: #dce2e4;
+  --app-selection: #e7f1f6;
+  --app-accent: #006ca6;
+  --app-accent-hover: #005482;
+  --app-success: #267536;
+  --app-danger: #b52b25;
+  --app-warning: #8a5700;
+  --app-purple: #755092;
+  --bs-body-bg: var(--app-canvas);
+  --bs-body-color: var(--app-text);
+  --bs-emphasis-color: var(--app-text);
+  --bs-secondary-color: var(--app-secondary);
+  --bs-secondary-bg: var(--app-panel);
+  --bs-tertiary-bg: var(--app-navigation);
+  --bs-border-color: var(--app-border);
+  --bs-link-color: var(--app-accent);
+  --bs-link-hover-color: var(--app-accent);
+
+  body {
+    background: var(--app-canvas);
+    color: var(--app-text);
+
+    .main-content {
+      background: var(--app-canvas);
+    }
+
+    .header,
+    .footer,
+    .environments-menu {
+      background: var(--app-navigation);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+
+    .routes-menu,
+    .callbacks-menu,
+    .databuckets-menu {
+      background: var(--app-panel);
+      border-color: var(--app-border);
+    }
+
+    .nav-link,
+    a:not([href]):not([tabindex]),
+    .btn.btn-icon,
+    .dropdown-item,
+    .list-group-item {
+      color: var(--app-text);
+    }
+
+    .nav.flex-column .nav-link.active,
+    .nav.flex-column .nav-link.selected,
+    .nav.flex-column .nav-item.show .nav-link,
+    .dropdown-item.active,
+    .dropdown-item:active,
+    .dropdown-item:hover,
+    .dropdown-item:focus,
+    .list-group-item.active {
+      background: var(--app-selection);
+      color: var(--app-text);
+    }
+
+    .nav-tabs .nav-link.active,
+    .nav-tabs .nav-item.show .nav-link {
+      background-color: var(--app-selection);
+      color: var(--app-text);
+      box-shadow: inset 0 -2px 0 0 var(--app-accent);
+    }
+
+    .nav.flex-column .nav-link.active .nav-link-subtitle,
+    .btn.btn-icon:hover,
+    .btn.btn-icon:active,
+    .btn.btn-icon.active {
+      color: var(--app-text);
+    }
+
+    .nav-link-subtitle,
+    .message,
+    label,
+    .input-group-text,
+    .dropdown-header,
+    .list-group-header,
+    .title-separator,
+    .environment-logs-content-title,
+    .action-toolbar,
+    fieldset legend {
+      color: var(--app-secondary);
+    }
+
+    .nav-link.disabled,
+    a.nav-link.disabled:not([href]):not([tabindex]),
+    .btn.btn-icon:disabled,
+    .btn.btn-icon.disabled {
+      color: var(--app-secondary);
+      opacity: 0.65;
+    }
+
+    .form-control,
+    .form-select,
+    .input-group-text,
+    .form-check-input {
+      background-color: var(--app-input);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+      background-color: var(--app-input);
+      color: var(--app-text);
+      border-color: var(--app-accent);
+    }
+
+    .list-group-item {
+      background-color: var(--app-panel);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+
+    .btn:focus-visible,
+    .nav-link:focus-visible,
+    .form-check-input:focus-visible {
+      outline: 2px solid var(--app-accent);
+      outline-offset: 2px;
+    }
+
+    .form-control::placeholder {
+      color: var(--app-secondary);
+      opacity: 1;
+    }
+
+    .form-control:disabled,
+    .form-control[readonly],
+    .form-select:disabled {
+      background-color: var(--app-navigation);
+      color: var(--app-secondary);
+    }
+
+    .form-check-input:checked {
+      background-color: var(--app-accent);
+      border-color: var(--app-accent);
+    }
+
+    .form-check-input:not(:checked):not(:disabled) {
+      border-color: #78878d;
+    }
+
+    .form-select {
+      // The existing dark-theme arrow is baked into its SVG at build time.
+      --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23333e46' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    }
+
+    .btn-custom,
+    .btn-secondary {
+      --bs-btn-color: var(--app-text);
+      --bs-btn-bg: var(--app-panel);
+      --bs-btn-border-color: var(--app-border);
+      --bs-btn-hover-color: var(--app-text);
+      --bs-btn-hover-bg: var(--app-selection);
+      --bs-btn-hover-border-color: var(--app-accent);
+      --bs-btn-active-color: var(--app-text);
+      --bs-btn-active-bg: var(--app-selection);
+      --bs-btn-active-border-color: var(--app-accent);
+      --bs-btn-disabled-color: var(--app-secondary);
+      --bs-btn-disabled-bg: var(--app-navigation);
+      --bs-btn-disabled-border-color: var(--app-border);
+    }
+
+    .btn-primary {
+      --bs-btn-color: #fff;
+      --bs-btn-bg: var(--app-accent);
+      --bs-btn-border-color: var(--app-accent);
+      --bs-btn-hover-color: #fff;
+      --bs-btn-hover-bg: var(--app-accent-hover);
+      --bs-btn-hover-border-color: var(--app-accent-hover);
+      --bs-btn-active-color: #fff;
+      --bs-btn-active-bg: var(--app-accent-hover);
+      --bs-btn-active-border-color: var(--app-accent-hover);
+    }
+
+    .dropdown-menu,
+    .modal-content,
+    .toast,
+    .popover,
+    .accordion-item {
+      background-color: var(--app-panel);
+      color: var(--app-text);
+      border-color: var(--app-border);
+      --bs-popover-bg: var(--app-panel);
+      --bs-popover-body-color: var(--app-text);
+    }
+
+    .accordion {
+      --bs-accordion-color: var(--app-text);
+      --bs-accordion-btn-color: var(--app-text);
+      --bs-accordion-btn-bg: var(--app-panel);
+      --bs-accordion-active-color: var(--app-text);
+      --bs-accordion-active-bg: var(--app-selection);
+    }
+
+    .btn-close {
+      filter: brightness(0.3);
+    }
+
+    .modal-dialog-transparent-backdrop .modal-content {
+      box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2);
+    }
+
+    .badge-custom,
+    .text-bg-custom,
+    .bg-custom,
+    .bg-dark {
+      background-color: var(--app-panel) !important;
+      color: var(--app-text) !important;
+    }
+
+    .badge-hollow {
+      color: var(--app-text);
+    }
+
+    .badge-hollow,
+    .border,
+    .border-top,
+    .border-bottom,
+    .border-start,
+    .border-end,
+    .border-bottom-light,
+    .environment-routes-footer,
+    .environment-databuckets-footer,
+    .environment-logs,
+    .environment-logs-column,
+    .title-separator,
+    .title-separator-text,
+    .modal-header,
+    .modal-footer,
+    fieldset {
+      border-color: var(--app-border) !important;
+    }
+
+    .text-muted,
+    .text-gray,
+    .text-secondary {
+      color: var(--app-secondary) !important;
+    }
+
+    .text-light,
+    .text-white,
+    .text-dark {
+      color: var(--app-text) !important;
+    }
+
+    .text-primary,
+    .btn-link {
+      color: var(--app-accent) !important;
+    }
+
+    a {
+      --bs-link-color-rgb: 0, 108, 166;
+      --bs-link-hover-color-rgb: 0, 84, 130;
+    }
+
+    .text-success,
+    .success-message {
+      color: var(--app-success) !important;
+    }
+
+    .text-danger,
+    .error-message {
+      color: var(--app-danger) !important;
+    }
+
+    .text-warning,
+    .warning-message {
+      color: var(--app-warning) !important;
+    }
+
+    .toast-success app-svg {
+      color: var(--app-success);
+    }
+
+    .toast-warning app-svg {
+      color: var(--app-warning);
+    }
+
+    .toast-error app-svg {
+      color: var(--app-danger);
+    }
+
+    $method-colors: (
+      'get': var(--app-accent),
+      'post': var(--app-success),
+      'delete': var(--app-danger),
+      'put': var(--app-warning),
+      'patch': var(--app-warning),
+      'head': var(--app-purple),
+      'options': #305a85,
+      'propfind': var(--app-secondary),
+      'proppatch': var(--app-secondary),
+      'move': var(--app-secondary),
+      'copy': var(--app-secondary),
+      'mkcol': var(--app-secondary),
+      'lock': var(--app-secondary),
+      'unlock': var(--app-secondary),
+      'all': #356467,
+      'crud': #256d7b,
+      'ws': #a33772
+    );
+    @each $method, $color in $method-colors {
+      .color-method-#{$method} {
+        color: $color;
+      }
+    }
+
+    .color-status-2xx {
+      color: var(--app-success);
+    }
+
+    .color-status-4xx {
+      color: var(--app-warning);
+    }
+
+    .color-status-5xx {
+      color: var(--app-danger);
+    }
+
+    .color-status-3xx {
+      color: var(--app-purple);
+    }
+
+    code,
+    pre {
+      background-color: var(--app-panel);
+      color: var(--app-text);
+    }
+
+    pre code {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb,
+    .ace_scrollbar.ace_scrollbar-v::-webkit-scrollbar-thumb,
+    .dropdown-menu::-webkit-scrollbar-thumb,
+    .dropdown-menu ::-webkit-scrollbar-thumb {
+      background: var(--app-border);
+    }
+
+    .dropdown-menu ::-webkit-scrollbar-track,
+    .dropdown-menu::-webkit-scrollbar-track {
+      background: var(--app-panel);
+    }
+
+    .ace-editor-theme {
+      background-color: var(--app-canvas);
+      color: var(--app-text);
+
+      .ace_gutter,
+      .ace_gutter-active-line {
+        background: var(--app-panel);
+        color: var(--app-secondary);
+      }
+
+      .ace_cursor {
+        color: var(--app-text);
+      }
+
+      .ace_marker-layer .ace_active-line {
+        background: var(--app-panel);
+      }
+
+      .ace_marker-layer .ace_selection,
+      .ace_marker-layer .ace_selected-word {
+        background: var(--app-selection);
+        border-color: var(--app-border);
+      }
+
+      .ace_print-margin,
+      .ace_marker-layer .ace_bracket {
+        border-color: var(--app-border);
+        background: var(--app-panel);
+      }
+
+      .ace_keyword,
+      .ace_meta,
+      .ace_storage,
+      .ace_storage.ace_type,
+      .ace_support.ace_type,
+      .ace_constant.ace_numeric,
+      .ace_constant.ace_language {
+        color: var(--app-purple);
+      }
+
+      .ace_keyword.ace_operator,
+      .ace_punctuation,
+      .ace_constant.ace_other {
+        color: var(--app-text);
+      }
+
+      .ace_string,
+      .ace_heading,
+      .ace_markup.ace_heading {
+        color: var(--app-success);
+      }
+
+      .ace_entity.ace_name.ace_function,
+      .ace_support.ace_function,
+      .ace_support.ace_class,
+      .ace_entity.ace_other.ace_attribute-name {
+        color: var(--app-accent);
+      }
+
+      .ace_entity.ace_name.ace_tag,
+      .ace_meta.ace_tag,
+      .ace_string.ace_regexp,
+      .ace_variable {
+        color: var(--app-danger);
+      }
+
+      .ace_comment,
+      .ace_invisible {
+        color: var(--app-secondary);
+      }
+
+      .ace_search,
+      .ace_search_field,
+      .ace_searchbtn,
+      .ace_search .ace_button {
+        background-color: var(--app-panel);
+        color: var(--app-text);
+        border-color: var(--app-border);
+      }
+
+      .ace_search_field::placeholder {
+        color: var(--app-secondary);
+      }
+
+      .ace_search_field:focus {
+        border-color: var(--app-accent);
+      }
+
+      .ace_searchbtn:hover,
+      .ace_search .ace_button:hover,
+      .ace_search .ace_button.checked {
+        background-color: var(--app-selection);
+        color: var(--app-text);
+      }
+
+      &.ace_autocomplete {
+        background: var(--app-panel);
+        border-color: var(--app-border);
+
+        .ace_line,
+        .ace_completion-highlight,
+        .ace_line.ace_selected,
+        .ace_line.ace_selected .ace_completion-highlight,
+        .ace_line .ace_rightAlignedText {
+          color: var(--app-text);
+          text-shadow: none;
+        }
+
+        .ace_marker-layer .ace_active-line,
+        .ace_line-hover {
+          background: var(--app-selection);
+        }
+      }
+    }
+  }
+}

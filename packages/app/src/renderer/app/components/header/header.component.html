@@ -156,6 +156,30 @@
   </ul>
 
   <div class="ms-auto d-flex align-items-center">
+    <div ngbDropdown placement="bottom-end" class="mx-2 flex-shrink-0">
+      <button
+        type="button"
+        class="btn btn-custom btn-sm dropdown-toggle-icon"
+        id="theme-picker"
+        ngbDropdownToggle
+      >
+        Theme
+      </button>
+      <div ngbDropdownMenu aria-labelledby="theme-picker">
+        @for (theme of appearance.themes; track theme.id) {
+          <button
+            type="button"
+            ngbDropdownItem
+            [class.active]="appearance.theme() === theme.id"
+            [attr.aria-pressed]="appearance.theme() === theme.id"
+            (click)="appearance.select(theme.id)"
+          >
+            {{ theme.name }}
+          </button>
+        }
+      </div>
+    </div>
+
     <!-- Display solo devices presence -->
     @if (sync.status && sync.presence?.devices > 1) {
       <div
