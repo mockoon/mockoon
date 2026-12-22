@@ -3,9 +3,12 @@ import windowState from 'electron-window-state';
 import { join as pathJoin } from 'path';
 import { argv } from 'process';
 import { parseProtocolArgs } from 'src/main/libs/custom-protocol';
+import { logError } from 'src/main/libs/logs';
 import { createMenu } from 'src/main/libs/menu';
 import { getRuntimeArg } from 'src/main/libs/runtime-args';
+import { parseAllowedExternalUrl } from 'src/main/libs/security';
 import { checkForUpdate } from 'src/main/libs/update';
+import { pathToFileURL } from 'url';
 
 declare const IS_DEV: boolean;
 
@@ -80,11 +83,36 @@ export const initMainWindow = () => {
     checkForUpdate(mainWindow);
   });
 
-  mainWindow.loadFile(`${__dirname}/renderer/index.html`);
+  const rendererIndexPath = pathJoin(__dirname, '/renderer/index.html');
+  const rendererFileUrl = pathToFileURL(rendererIndexPath).href;
+
+  mainWindow.loadFile(rendererIndexPath);
+
+  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    try {
+      const parsed = new URL(navigationUrl);
+      parsed.search = '';
+      parsed.hash = '';
+
+      if (parsed.protocol !== 'file:' || parsed.href !== rendererFileUrl) {
+        event.preventDefault();
+        logError(`Blocked renderer navigation to ${navigationUrl}`);
+      }
+    } catch {
+      event.preventDefault();
+      logError(`Blocked renderer navigation to invalid URL ${navigationUrl}`);
+    }
+  });
 
   // open all links in external browser
   mainWindow.webContents.setWindowOpenHandler((data) => {
-    shell.openExternal(data.url);
+    const safeUrl = parseAllowedExternalUrl(data.url);
+
+    if (safeUrl) {
+      shell.openExternal(safeUrl.toString());
+    } else {
+      logError(`Blocked opening unsafe external URL: ${data.url}`);
+    }
 
     return { action: 'deny' };
   });

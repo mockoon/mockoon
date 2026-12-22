@@ -42,7 +42,13 @@ import busboy from 'busboy';
 import cookieParser from 'cookie-parser';
 import { EventEmitter } from 'events';
 import express, { Application, NextFunction, Request, Response } from 'express';
-import { createReadStream, readFile, readFileSync, statSync } from 'fs';
+import {
+  createReadStream,
+  readFile,
+  readFileSync,
+  realpathSync,
+  statSync
+} from 'fs';
 import type { RequestListener } from 'http';
 import {
   IncomingMessage,
@@ -56,7 +62,15 @@ import {
 } from 'https';
 import killable from 'killable';
 import { AddressInfo, Socket, isIPv6 } from 'node:net';
-import { basename, extname, isAbsolute, parse, relative, resolve } from 'path';
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  parse,
+  relative,
+  resolve
+} from 'path';
 import { parse as qsParse } from 'qs';
 import rangeParser from 'range-parser';
 import { Readable } from 'stream';
@@ -1252,10 +1266,29 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
       enabledRouteResponse.bodyType === BodyTypes.FILE &&
       enabledRouteResponse.filePath
     ) {
-      const filePath = this.getSafeFilePath(
-        enabledRouteResponse.filePath,
-        finalRequest
-      );
+      let filePath: string;
+      try {
+        filePath = this.getSafeFilePath(
+          enabledRouteResponse.filePath,
+          finalRequest
+        );
+      } catch (error: any) {
+        this.emit('error', ServerErrorCodes.ROUTE_FILE_SERVING_ERROR, error, {
+          routePath: route.endpoint,
+          routeUUID: route.uuid
+        });
+
+        if (isWebSocketOpen(socket)) {
+          socket.send(
+            `Status: 500, File reading error! (${error.message})`,
+            () => {
+              socket.close();
+            }
+          );
+        }
+
+        return;
+      }
 
       serveFileContentInWs(
         socket,
@@ -1822,7 +1855,8 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
     routeResponse: RouteResponse,
     request: Request,
     response: Response,
-    templateParse = true
+    templateParse = true,
+    executeCallbacks = true
   ) {
     try {
       if (!routeResponse.disableTemplating && templateParse) {
@@ -1844,7 +1878,9 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
       response.body = content;
 
       // execute callbacks after generating the template, to be able to use the eventual templating variables in the callback
-      this.executeCallbacks(routeResponse, request, response);
+      if (executeCallbacks) {
+        this.executeCallbacks(routeResponse, request, response);
+      }
 
       this.sendResponse(response, content);
     } catch (error: any) {
@@ -1956,23 +1992,49 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
       );
     };
 
+    let callbacksExecuted = false;
+
     const errorThrowOrFallback = (error) => {
       if (routeResponse.fallbackTo404) {
         response.status(404);
         const content = routeResponse.body ? routeResponse.body : '';
-        this.serveBody(content, route, routeResponse, request, response);
+        this.serveBody(
+          content,
+          route,
+          routeResponse,
+          request,
+          response,
+          true,
+          !callbacksExecuted
+        );
       } else {
         fileServingError(error);
       }
     };
 
     const serverRequest = fromExpressRequest(request);
+    let filePath: string;
     try {
-      const filePath = this.getSafeFilePath(
-        routeResponse.filePath,
-        serverRequest
-      );
+      filePath = this.getSafeFilePath(routeResponse.filePath, serverRequest);
+    } catch (error: any) {
+      if (error?.code) {
+        errorThrowOrFallback(error);
+      } else {
+        this.emit('error', ServerErrorCodes.ROUTE_SERVING_ERROR, error, {
+          routePath: route.endpoint,
+          routeUUID: route.uuid
+        });
 
+        this.sendError(
+          response,
+          format(ServerMessages.ROUTE_SERVING_ERROR, error.message)
+        );
+      }
+
+      return;
+    }
+
+    try {
       const fileMimeType = mimeTypeLookup(filePath) || '';
 
       // set content-type the detected mime type if any
@@ -2030,18 +2092,10 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
           const rangeHeader = request.headers.range;
           const { size } = statSync(filePath);
           response.body = BINARY_BODY;
-          let stream = createReadStream(filePath);
 
-          this.setHeaders(
-            [
-              {
-                key: 'Content-Length',
-                value: size.toString()
-              }
-            ],
-            response,
-            request
-          );
+          const initialStatusCode = response.statusCode;
+          const initialContentType = response.getHeader('Content-Type');
+          let streamOptions: { start: number; end: number } | undefined;
 
           if (rangeHeader) {
             const parsedRange = rangeParser(size, rangeHeader);
@@ -2060,7 +2114,7 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
               const start = parsedRange[0].start;
               const end = parsedRange[0].end;
               const chunksize = end - start + 1;
-              stream = createReadStream(filePath, { start, end });
+              streamOptions = { start, end };
 
               this.setHeaders(
                 [
@@ -2086,11 +2140,76 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
               );
 
               response.status(206);
-              stream = createReadStream(filePath, { start, end });
             }
           }
 
+          if (!streamOptions) {
+            this.setHeaders(
+              [
+                {
+                  key: 'Content-Length',
+                  value: size.toString()
+                }
+              ],
+              response,
+              request
+            );
+          }
+
           this.executeCallbacks(routeResponse, request, response);
+          callbacksExecuted = true;
+
+          if (response.destroyed || response.writableEnded) {
+            return;
+          }
+
+          const stream = createReadStream(filePath, streamOptions);
+          const destroyStream = () => {
+            if (!stream.destroyed) {
+              stream.destroy();
+            }
+          };
+
+          response.on('close', destroyStream);
+          stream.on('error', (error: any) => {
+            destroyStream();
+
+            if (
+              !response.headersSent &&
+              !response.writableEnded &&
+              !response.destroyed
+            ) {
+              if (streamOptions) {
+                response.removeHeader('Content-Range');
+                response.removeHeader('Accept-Ranges');
+                response.removeHeader('Content-Length');
+
+                if (initialContentType !== undefined) {
+                  response.setHeader('Content-Type', initialContentType);
+                } else {
+                  response.removeHeader('Content-Type');
+                }
+
+                response.status(initialStatusCode);
+              }
+
+              errorThrowOrFallback(error);
+            } else {
+              this.emit(
+                'error',
+                ServerErrorCodes.ROUTE_FILE_SERVING_ERROR,
+                error,
+                {
+                  routePath: route.endpoint,
+                  routeUUID: route.uuid
+                }
+              );
+
+              if (!response.destroyed) {
+                response.destroy(error);
+              }
+            }
+          });
 
           stream.pipe(response);
         } catch (error: any) {
@@ -2565,10 +2684,40 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
 
       return (
         relativePath === '' ||
-        (!relativePath.startsWith('..') && !isAbsolute(relativePath))
+        (!/^\.\.(?:[\\/]|$)/.test(relativePath) && !isAbsolute(relativePath))
       );
     };
     const isFileSystemRoot = (path: string) => path === parse(path).root;
+    const resolveRealPath = (targetPath: string): string => {
+      const normalizedTarget = resolve(targetPath);
+      const trailingSegments: string[] = [];
+      let currentPath = normalizedTarget;
+
+      while (true) {
+        try {
+          const realCurrent = realpathSync(currentPath);
+
+          return trailingSegments.length > 0
+            ? resolve(realCurrent, ...trailingSegments.reverse())
+            : realCurrent;
+        } catch (error: unknown) {
+          const code = (error as NodeJS.ErrnoException)?.code;
+
+          if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+            throw error;
+          }
+
+          const parentPath = dirname(currentPath);
+
+          if (parentPath === currentPath) {
+            return normalizedTarget;
+          }
+
+          trailingSegments.push(basename(currentPath));
+          currentPath = parentPath;
+        }
+      }
+    };
     // Convert backslashes to forward slashes (Windows compatibility)
     const rawFilePath = filePath.replace(/\\(?!\.)/g, '/');
 
@@ -2610,6 +2759,24 @@ export class MockoonServer extends (EventEmitter as new () => TypedEmitter<Serve
     }
 
     if (!isPathInsideBase(allowedBaseDir, resolvedPath)) {
+      throw new Error(
+        isPathAbsolute
+          ? `Access to absolute path outside of the original static base directory (${resolvedPath})`
+          : `Access to relative path outside of the allowed base directory (${resolvedPath})`
+      );
+    }
+
+    const realAllowedBaseDir = resolveRealPath(allowedBaseDir);
+
+    if (isFileSystemRoot(realAllowedBaseDir)) {
+      throw new Error(
+        `Templated file path requires a non-root base directory (${resolvedPath})`
+      );
+    }
+
+    const realResolvedPath = resolveRealPath(resolvedPath);
+
+    if (!isPathInsideBase(realAllowedBaseDir, realResolvedPath)) {
       throw new Error(
         isPathAbsolute
           ? `Access to absolute path outside of the original static base directory (${resolvedPath})`

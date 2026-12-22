@@ -1,7 +1,15 @@
 import { Environment, Environments } from '@mockoon/commons';
 import { mimeTypeLookup } from '@mockoon/commons-server';
 import { createHash } from 'crypto';
-import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import {
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  IpcMainEvent,
+  IpcMainInvokeEvent,
+  shell
+} from 'electron';
 import { getDataPath } from 'electron-json-storage';
 import { promises as fsPromises } from 'fs';
 import {
@@ -17,6 +25,12 @@ import {
 import { logError, logInfo } from 'src/main/libs/logs';
 import { updateMenuState } from 'src/main/libs/menu';
 import { showFolderInExplorer } from 'src/main/libs/paths';
+import {
+  createFileDialogApprovalStore,
+  isNetworkOrUriPath,
+  isValidIPCSender,
+  resolveOpenFileTarget
+} from 'src/main/libs/security';
 import { ServerInstance } from 'src/main/libs/server-management';
 import {
   getSettings,
@@ -75,25 +89,57 @@ const buildFilePath = (filePath: string, relativeToFile: string): string => {
   return pathResolve(relativeDir, filePath);
 };
 
+const fileDialogApprovals = createFileDialogApprovalStore();
+
 export const initIPCListeners = (mainWindow: BrowserWindow) => {
+  const registerListener = (
+    channel: string,
+    listener: (event: IpcMainEvent, ...args: any[]) => void | Promise<void>
+  ) => {
+    ipcMain.on(channel, (event, ...args: any[]) => {
+      if (!isValidIPCSender(event, mainWindow)) {
+        logError(`Rejected IPC message on channel ${channel}: invalid sender`);
+
+        return;
+      }
+
+      return listener(event, ...args);
+    });
+  };
+
+  const registerHandler = (
+    channel: string,
+    handler: (event: IpcMainInvokeEvent, ...args: any[]) => any
+  ) => {
+    ipcMain.handle(channel, async (event, ...args: any[]) => {
+      if (!isValidIPCSender(event, mainWindow)) {
+        throw new Error(
+          `Rejected IPC invocation on channel ${channel}: invalid sender`
+        );
+      }
+
+      return await handler(event, ...args);
+    });
+  };
+
   // Quit requested by renderer (when waiting for save to finish)
-  ipcMain.on('APP_QUIT', () => {
+  registerListener('APP_QUIT', () => {
     // destroy the window otherwise app.quit() will trigger beforeunload again. Also there is no app.quit for macos
     mainWindow.destroy();
   });
 
-  ipcMain.on('APP_HIDE_WINDOW', () => {
+  registerListener('APP_HIDE_WINDOW', () => {
     mainWindow.hide();
   });
 
-  ipcMain.on(
+  registerListener(
     'APP_UPDATE_MENU_STATE',
     (event, state: MenuStateUpdatePayload) => {
       updateMenuState(state);
     }
   );
 
-  ipcMain.on('APP_LOGS', (event, data) => {
+  registerListener('APP_LOGS', (event, data) => {
     if (data.type === 'info') {
       logInfo(data.message, data.payload);
     } else if (data.type === 'error') {
@@ -101,38 +147,58 @@ export const initIPCListeners = (mainWindow: BrowserWindow) => {
     }
   });
 
-  ipcMain.on('APP_SHOW_FILE', (event, filePath, relativeToFile) => {
-    shell.showItemInFolder(buildFilePath(filePath, relativeToFile));
+  registerListener('APP_SHOW_FILE', (event, filePath, relativeToFile) => {
+    if (
+      isNetworkOrUriPath(filePath) ||
+      (relativeToFile && isNetworkOrUriPath(relativeToFile))
+    ) {
+      logError('Rejected unsafe path in APP_SHOW_FILE');
+
+      return;
+    }
+
+    const builtPath = buildFilePath(filePath, relativeToFile);
+
+    if (isNetworkOrUriPath(builtPath)) {
+      logError('Rejected resolved network path in APP_SHOW_FILE');
+
+      return;
+    }
+
+    shell.showItemInFolder(builtPath);
   });
 
-  ipcMain.on('APP_SHOW_FOLDER', (event, name) => {
+  registerListener('APP_SHOW_FOLDER', (event, name) => {
     showFolderInExplorer(name);
   });
 
-  ipcMain.on('APP_AUTH', (event, loginURL?: string) => {
+  registerListener('APP_AUTH', (event, loginURL?: string) => {
     startAuthCallbackServer(loginURL);
   });
 
-  ipcMain.on('APP_WRITE_CLIPBOARD', async (event, data) => {
+  registerListener('APP_WRITE_CLIPBOARD', async (event, data) => {
     clipboard.writeText(data, 'clipboard');
   });
 
-  ipcMain.on('APP_UPDATE_ENVIRONMENTS', (event, environments: Environments) => {
-    ServerInstance.updateEnvironments(environments);
-  });
+  registerListener(
+    'APP_UPDATE_ENVIRONMENTS',
+    (event, environments: Environments) => {
+      ServerInstance.updateEnvironments(environments);
+    }
+  );
 
-  ipcMain.on(
+  registerListener(
     'APP_UPDATE_DISABLED_ROUTES',
     (event, disabledRoutes: Record<string, string[]>) => {
       ServerInstance.updateDisabledRoutes(disabledRoutes);
     }
   );
 
-  ipcMain.on('APP_APPLY_UPDATE', () => {
+  registerListener('APP_APPLY_UPDATE', () => {
     applyUpdate();
   });
 
-  ipcMain.on('APP_ZOOM', (event, action: 'IN' | 'OUT' | 'RESET') => {
+  registerListener('APP_ZOOM', (event, action: 'IN' | 'OUT' | 'RESET') => {
     if (action === 'IN') {
       handleZoomIn(mainWindow);
     } else if (action === 'OUT') {
@@ -142,24 +208,24 @@ export const initIPCListeners = (mainWindow: BrowserWindow) => {
     }
   });
 
-  ipcMain.handle(
+  registerHandler(
     'APP_UNWATCH_FILE',
     async (event, uuid) => await unwatchEnvironmentFile(uuid)
   );
 
-  ipcMain.handle(
+  registerHandler(
     'APP_UNWATCH_ALL_FILE',
     async () => await unwatchAllEnvironmentFiles()
   );
 
-  ipcMain.handle('APP_GET_OS', () => process.platform);
+  registerHandler('APP_GET_OS', () => process.platform);
 
-  ipcMain.handle(
+  registerHandler(
     'APP_READ_ENVIRONMENT_DATA',
     async (event, path: string) => await readJSONData(path)
   );
 
-  ipcMain.handle(
+  registerHandler(
     'APP_WRITE_ENVIRONMENT_DATA',
     async (
       event,
@@ -180,77 +246,114 @@ export const initIPCListeners = (mainWindow: BrowserWindow) => {
     }
   );
 
-  ipcMain.handle('APP_READ_SETTINGS_DATA', async () => await loadSettings());
+  registerHandler('APP_READ_SETTINGS_DATA', async () => await loadSettings());
 
-  ipcMain.handle(
+  registerHandler(
     'APP_WRITE_SETTINGS_DATA',
     async (event, newSettings: Settings, storagePrettyPrint?: boolean) =>
       await saveSettings(newSettings, storagePrettyPrint)
   );
 
-  ipcMain.handle(
-    'APP_READ_FILE',
-    async (event, filePath) => await fsPromises.readFile(filePath, 'utf-8')
-  );
+  registerHandler('APP_READ_FILE', async (event, filePath) => {
+    if (!fileDialogApprovals.isReadPathApproved(filePath)) {
+      throw new Error(
+        'Access denied: file path was not selected through an open dialog'
+      );
+    }
 
-  ipcMain.handle(
-    'APP_WRITE_FILE',
-    async (event, filePath, data) =>
-      await fsPromises.writeFile(filePath, data, 'utf-8')
-  );
+    return await fsPromises.readFile(pathResolve(filePath), 'utf-8');
+  });
 
-  ipcMain.handle('APP_READ_CLIPBOARD', async () =>
+  registerHandler('APP_WRITE_FILE', async (event, filePath, data) => {
+    if (typeof data !== 'string') {
+      throw new Error('Invalid file content');
+    }
+
+    if (!fileDialogApprovals.isWritePathApproved(filePath)) {
+      throw new Error(
+        'Access denied: file path was not selected through a save dialog'
+      );
+    }
+
+    return await fsPromises.writeFile(pathResolve(filePath), data, 'utf-8');
+  });
+
+  registerHandler('APP_READ_CLIPBOARD', async () =>
     clipboard.readText('clipboard')
   );
 
   /**
    * This IPC channel must be mocked when running e2e tests
    */
-  ipcMain.handle('APP_SHOW_OPEN_DIALOG', async (event, options) => {
+  registerHandler('APP_SHOW_OPEN_DIALOG', async (event, options) => {
     options.defaultPath = getDialogDefaultPath();
 
-    return await dialog.showOpenDialog(mainWindow, options);
+    const result = await dialog.showOpenDialog(mainWindow, options);
+
+    if (!result.canceled && result.filePaths?.length) {
+      result.filePaths.forEach((selectedPath) => {
+        fileDialogApprovals.approveReadPath(selectedPath);
+      });
+    }
+
+    return result;
   });
 
   /**
    * This IPC channel must be mocked when running e2e tests
    */
-  ipcMain.handle('APP_SHOW_SAVE_DIALOG', async (event, options) => {
+  registerHandler('APP_SHOW_SAVE_DIALOG', async (event, options) => {
     if (!options.defaultPath) {
       options.defaultPath = getDialogDefaultPath();
     }
 
-    return await dialog.showSaveDialog(mainWindow, options);
+    const result = await dialog.showSaveDialog(mainWindow, options);
+
+    if (!result.canceled && result.filePath) {
+      const replaceWithJsonExtension = Boolean(
+        options?.filters?.some(
+          (filter: { extensions?: string[] }) =>
+            filter.extensions?.length === 1 && filter.extensions[0] === 'json'
+        )
+      );
+
+      fileDialogApprovals.approveWritePath(
+        result.filePath,
+        replaceWithJsonExtension
+      );
+    }
+
+    return result;
   });
 
-  ipcMain.handle('APP_BUILD_STORAGE_FILEPATH', (event, name: string) =>
+  registerHandler('APP_BUILD_STORAGE_FILEPATH', (event, name: string) =>
     pathJoin(getDataPath(), `${name}.json`)
   );
 
-  ipcMain.handle(
+  registerHandler(
     'APP_GET_BASE_PATH',
     (event, filePath: string) => pathParse(filePath).dir
   );
 
-  ipcMain.handle('APP_REPLACE_FILEPATH_EXTENSION', (event, filePath: string) =>
+  registerHandler('APP_REPLACE_FILEPATH_EXTENSION', (event, filePath: string) =>
     pathFormat({ ...pathParse(filePath), base: '', ext: '.json' })
   );
 
-  ipcMain.handle('APP_GET_MIME_TYPE', (event, filePath) =>
+  registerHandler('APP_GET_MIME_TYPE', (event, filePath) =>
     mimeTypeLookup(filePath)
   );
 
-  ipcMain.handle('APP_GET_FILENAME', (event, filePath) => {
+  registerHandler('APP_GET_FILENAME', (event, filePath) => {
     const parsedPath = pathParse(filePath);
 
     return parsedPath.name;
   });
 
-  ipcMain.handle('APP_GET_HASH', (event, str) =>
+  registerHandler('APP_GET_HASH', (event, str) =>
     createHash('sha1').update(str, 'utf-8').digest('hex')
   );
 
-  ipcMain.handle(
+  registerHandler(
     'APP_SERVER_GET_PROCESSED_DATABUCKET_VALUE',
     (event, environmentUuid: string, databucketUuid: string) =>
       ServerInstance.getProcessedDatabucketValue(
@@ -259,26 +362,45 @@ export const initIPCListeners = (mainWindow: BrowserWindow) => {
       )
   );
 
-  ipcMain.handle(
+  registerHandler(
     'APP_START_SERVER',
     (event, environment: Environment, environmentPath: string) => {
       new ServerInstance(environment, environmentPath);
     }
   );
 
-  ipcMain.handle('APP_STOP_SERVER', (event, uuid: string) => {
+  registerHandler('APP_STOP_SERVER', (event, uuid: string) => {
     ServerInstance.stop(uuid);
   });
 
-  ipcMain.on(
+  registerListener(
     'APP_OPEN_FILE',
     async (event, filePath: string, relativeToFile: string) => {
-      const result = await shell.openPath(
-        buildFilePath(filePath, relativeToFile)
-      );
+      try {
+        if (
+          isNetworkOrUriPath(filePath) ||
+          (relativeToFile && isNetworkOrUriPath(relativeToFile))
+        ) {
+          throw new Error('Rejected network or URI path in APP_OPEN_FILE');
+        }
 
-      if (result) {
-        logError(`Failed to open file in default editor: ${result}`);
+        const target = await resolveOpenFileTarget(
+          buildFilePath(filePath, relativeToFile)
+        );
+
+        if (target.allowDirectOpen) {
+          const result = await shell.openPath(target.path);
+
+          if (result) {
+            logError(`Failed to open file in default editor: ${result}`);
+          }
+        } else {
+          shell.showItemInFolder(target.path);
+        }
+      } catch (error) {
+        logError(
+          `Blocked opening unsafe file path: ${(error as Error).message}`
+        );
       }
     }
   );
@@ -290,6 +412,7 @@ export const initIPCListeners = (mainWindow: BrowserWindow) => {
  * window on macOS
  */
 export const clearIPCChannels = () => {
+  fileDialogApprovals.clear();
   IPCMainListenerChannels.forEach((listener) => {
     ipcMain.removeAllListeners(listener);
   });

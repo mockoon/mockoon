@@ -25,6 +25,7 @@ import { UIService } from 'src/renderer/app/services/ui.service';
 import { updateSettingsAction } from 'src/renderer/app/stores/actions';
 import { Store } from 'src/renderer/app/stores/store';
 import { Config, getCallbackApiUrl } from 'src/renderer/config';
+import { normalizeApiUrl } from 'src/shared/libs/url';
 import {
   EnvironmentsCategories,
   FileWatcherOptions,
@@ -160,42 +161,10 @@ export class SettingsService {
       map((settings) => settings.apiUrl?.trim()),
       map(
         (configuredApiUrl) =>
-          this.normalizeApiUrl(configuredApiUrl) ?? Config.defaultApiUrl
+          normalizeApiUrl(configuredApiUrl) ?? Config.defaultApiUrl
       ),
       distinctUntilChanged()
     );
-  }
-
-  private normalizeApiUrl(apiUrl?: string | null) {
-    if (!apiUrl) {
-      return null;
-    }
-
-    try {
-      const normalizedApiUrl = new URL(
-        /^https?:\/\//i.test(apiUrl) ? apiUrl : `https://${apiUrl}`
-      );
-
-      if (
-        normalizedApiUrl.protocol === 'http:' &&
-        !(
-          normalizedApiUrl.hostname === 'localhost' ||
-          normalizedApiUrl.hostname.endsWith('.localhost') ||
-          ['127.0.0.1', '[::1]'].includes(normalizedApiUrl.hostname)
-        )
-      ) {
-        return null;
-      }
-
-      normalizedApiUrl.pathname = normalizedApiUrl.pathname.replace(
-        /\/?$/,
-        '/'
-      );
-
-      return normalizedApiUrl.toString();
-    } catch {
-      return null;
-    }
   }
 
   /**
@@ -214,8 +183,7 @@ export class SettingsService {
     const apiUrl = this.store.get('settings').apiUrl?.trim();
 
     return (
-      (this.normalizeApiUrl(apiUrl) ?? Config.defaultApiUrl) !==
-      Config.defaultApiUrl
+      (normalizeApiUrl(apiUrl) ?? Config.defaultApiUrl) !== Config.defaultApiUrl
     );
   }
 

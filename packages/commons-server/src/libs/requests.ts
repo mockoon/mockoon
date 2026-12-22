@@ -57,7 +57,11 @@ const parseCookies = (req: IncomingMessage): any => {
       return;
     }
 
-    obj[name.trim()] = decodeURIComponent(value);
+    try {
+      obj[name.trim()] = decodeURIComponent(value);
+    } catch {
+      obj[name.trim()] = value;
+    }
   });
 
   return obj;
@@ -115,7 +119,7 @@ export const fromWsRequest = (
     : undefined;
 
   return {
-    body: structuredMessage || req.body,
+    body: structuredMessage !== undefined ? structuredMessage : req.body,
     cookies: parseCookies(req),
     headers: req.headers,
     header: (name: string) => req.headers?.[name],
@@ -153,7 +157,7 @@ export const fromServerRequest = (
     : undefined;
 
   return {
-    body: structuredMessage || req.body,
+    body: structuredMessage !== undefined ? structuredMessage : req.body,
     cookies: req.cookies,
     headers: req.headers,
     header: req.header,

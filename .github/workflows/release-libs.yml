@@ -153,8 +153,8 @@ jobs:
         run: |
           SOURCE_IMAGE="docker.io/mockoon/cli:${PACKAGE_VERSION}"
           # Replace 'mockoon' with your AWS Public ECR registry alias if different
-          TARGET_IMAGE="public.ecr.aws/z7j6m9o3/cli"
+          TARGET_IMAGE="public.ecr.aws/mockoon/cli"
 
           crane copy "$SOURCE_IMAGE" "${TARGET_IMAGE}:${PACKAGE_VERSION}"
-          crane tag "${TARGET_IMAGE}:${PACKAGE_VERSION}" "${PACKAGE_MAJOR_VERSION}"
-          crane tag "${TARGET_IMAGE}:${PACKAGE_VERSION}" "latest"
+          crane copy "$SOURCE_IMAGE" "${TARGET_IMAGE}:${PACKAGE_MAJOR_VERSION}"
+          crane copy "$SOURCE_IMAGE" "${TARGET_IMAGE}:latest"

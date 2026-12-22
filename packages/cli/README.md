@@ -23,6 +23,7 @@ The CLI supports the same features as the main application: [templating system](
 - [Installation](#installation)
 - [Run a mock API with the CLI](#run-a-mock-api-with-the-cli)
   - [Use your Mockoon environment file](#use-your-mockoon-environment-file)
+  - [Run a Mockoon Pro environment](#run-a-mockoon-pro-environment)
   - [Use an OpenAPI specification file](#use-an-openapi-specification-file)
 - [Compatibility](#compatibility)
 - [Commands](#commands)
@@ -80,22 +81,18 @@ You can also directly load Mockoon's environment file from a URL. To do so, prov
 $ mockoon-cli start --data https://domain.com/your-environment-file.json
 ```
 
-### Run a Mockoon Cloud environment
+### Run a Mockoon Pro environment
 
-Since v9.5.0, you can also run a cloud-hosted Mockoon environment directly from the CLI by providing the cloud URL as the `data` parameter:
+Run a shared environment directly from a self-hosted Pro instance without exporting a file. Set `MOCKOON_PRO_TOKEN` in your shell or CI secret configuration with a [Pro API token](https://mockoon.com/pro/docs/latest/features/automation-api/) that has `environments:read` and access to the environment's workspace. You can also pass `--token`, which overrides the environment variable but can expose the value in shell history and process listings.
 
-```sh-sessions
-$ mockoon-cli start --data cloud://{UUID} --token {TOKEN}
+```sh
+mockoon-cli start --data https://pro.example.com/api/v1/environments/b7c42d90-6e81-4f3a-9c54-21f8a03e7d12
 ```
 
-Where `{UUID}` is your environment's UUID and `{TOKEN}` is your legacy Mockoon Cloud [access token](https://mockoon.com/cloud/docs/access-tokens/).
+Use the main Pro dashboard URL, not a deployed mock URL. You can copy the command from **Run with the CLI** in the environment's menu in the desktop or web app. The CLI fetches the saved definition at startup; `--watch` only watches local files. 
 
-The application will provide you with the necessary **commands and instructions** to set up and run the mock on your own servers in the environment dropdown menu:
 
-![application dialog showing instructions to pull a cloud environment](https://mockoon.com/images/docs/repo/cli/cli-pull-instructions.png)
-
-This command is retained for existing Mockoon Cloud customers. New team deployments should use [Mockoon Pro](https://mockoon.com/pro/docs/self-hosting/installation/).
-
+When a token is supplied, use the final HTTPS URL: authenticated requests do not follow redirects. HTTP with a token is allowed only on loopback, such as `localhost` or `127.0.0.1`, for local development or an encrypted tunnel bound to loopback.
 
 ### Use an OpenAPI specification file
 
@@ -144,7 +141,8 @@ The mocks will run by default on the ports and hostnames specified in the files.
 **Options**:
 |Flag|Description|
 |-|-|
-|-d, --data |[required] Path(s) or URL(s) to your Mockoon file(s). Supports cloud URLs (e.g. `cloud://`, [see above](#run-a-mockoon-cloud-environment)).|
+|-d, --data |[required] Path(s) or URL(s) to your Mockoon file(s).|
+|-k, --token |Bearer token sent to the HTTP(S) data URLs you supply. Defaults to `MOCKOON_PRO_TOKEN`.|
 |-p, --port |Override environment(s) port(s)|
 |-l, --hostname |Override default listening hostname(s)|
 |-c, --faker-locale | Faker locale (e.g. 'en', 'en_GB', etc. For supported locales, see below.)|
@@ -166,7 +164,6 @@ The mocks will run by default on the ports and hostnames specified in the files.
 |--proxy | Override the environment's proxy settings (options: 'enabled' or 'disabled')|
 |--proxy-verify-tls | Verify TLS certificates when proxying requests to HTTPS targets (default: false)|
 |--public-base-url | Public base URL used to resolve [relative callback URLs](https://mockoon.com/docs/latest/callbacks/overview/#configure-a-callback) and for the [`baseUrl` templating helper](https://mockoon.com/docs/latest/templating/mockoon-request-helpers/#baseurl) (e.g. https://api.example.com or http://localhost:3000). Must include the protocol and port if non-standard.|
-|-k, --token | Access token used to fetch legacy Mockoon Cloud environments (see [access token documentation](https://mockoon.com/cloud/docs/access-tokens/))|
 |--max-callback-depth | Maximum call stack depth for route responses with callbacks (default: 100)|
 |--enable-route-metadata-headers | Add [route metadata headers](https://mockoon.com/docs/latest/response-configuration/response-headers/#mockoon-response-headers) to responses (UUID and response metadata) (default: false)|
 |--disable-external-refs | Disable fetching of external HTTP/HTTPS `$ref` references when loading OpenAPI specifications (default: false)|
@@ -185,7 +182,7 @@ $ mockoon-cli start --data ~/data.json --disable-routes=*
 $ mockoon-cli start --data ~/data.json --disable-routes "*"
 $ mockoon-cli start --data ~/data.json --public-base-url https://api.example.com
 $ mockoon-cli start --data ~/data.json --max-request-body-size 100MB
-$ mockoon-cli start --data cloud://def01727-aeb7-4cf1-9172-e0c38f22b224 --token mkn_sk_1234567890abcdef
+$ mockoon-cli start --data https://pro.example.com/api/v1/environments/b7c42d90-6e81-4f3a-9c54-21f8a03e7d12
 ```
 
 #### Admin API
@@ -451,7 +448,7 @@ jobs:
 
 ### Using the generic Docker image
 
-A generic Docker image is published on the [Docker Hub Mockoon CLI repository](https://hub.docker.com/r/mockoon/cli) (`mockoon/cli`) and mirrored on [AWS Public ECR](https://gallery.ecr.aws/z7j6m9o3/cli) (`public.ecr.aws/z7j6m9o3/cli`). It uses `node:26-alpine` and installs the latest version of Mockoon CLI.
+A generic Docker image is published on the [Docker Hub Mockoon CLI repository](https://hub.docker.com/r/mockoon/cli) (`mockoon/cli`) and mirrored on [AWS Public ECR](https://gallery.ecr.aws/mockoon/cli) (`public.ecr.aws/mockoon/cli`). It uses `node:26-alpine` and installs the latest version of Mockoon CLI.
 
 All of `mockoon-cli start` flags (`--port`, etc.) must be provided when running the container.
 
@@ -461,7 +458,7 @@ To load the Mockoon data, you can either mount a local data file and pass `mocko
 
 Or pull from AWS Public ECR:
 
-`docker run -d --mount type=bind,source=/home/your-data-file.json,target=/home/mockoon/data/your-data-file.json,readonly -p 3000:3000 public.ecr.aws/z7j6m9o3/cli:latest --data /home/mockoon/data/your-data-file.json --port 3000`
+`docker run -d --mount type=bind,source=/home/your-data-file.json,target=/home/mockoon/data/your-data-file.json,readonly -p 3000:3000 public.ecr.aws/mockoon/cli:latest --data /home/mockoon/data/your-data-file.json --port 3000`
 
 Or directly pass a URL to the `mockoon-cli start` command, without mounting a local data file:
 
@@ -471,7 +468,7 @@ Mockoon CLI's logs will be sent to stdout/stderr (console). File logging is disa
 
 #### Docker compose
 
-You can also use `docker-compose` with a `docker-compose.yml` file (replace `mockoon/cli:latest` with `public.ecr.aws/z7j6m9o3/cli:latest` to pull from AWS Public ECR):
+You can also use `docker-compose` with a `docker-compose.yml` file (replace `mockoon/cli:latest` with `public.ecr.aws/mockoon/cli:latest` to pull from AWS Public ECR):
 
 ```
 mock-server:

@@ -78,29 +78,29 @@
   ],
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@stylistic/eslint-plugin": "6.0.1",
-    "@types/node": "26.6.11",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@types/node": "26.6.12",
     "concurrently": "10.1.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-prettier": "5.5.7",
-    "glob": "15.0.0",
-    "glob-bin": "1.1.0",
-    "prettier": "3.10.2",
+    "glob": "15.0.9",
+    "glob-bin": "2.0.0",
+    "prettier": "3.10.3",
     "prettier-plugin-organize-imports": "4.3.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.76.0"
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,
     "electron-winstaller@5.4.0": true,
     "unrs-resolver@1.12.2": true,
     "protobufjs@7.6.6": true,
-    "@firebase/util@1.15.3": true,
     "esbuild@0.28.2": true,
     "msgpackr-extract@3.0.7": true,
     "lmdb@3.5.9": true,
+    "@firebase/util@1.15.4": true,
     "edgedriver@8.0.0": true,
     "geckodriver@8.0.0": true
   }

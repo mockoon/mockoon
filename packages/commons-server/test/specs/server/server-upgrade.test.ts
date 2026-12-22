@@ -171,6 +171,56 @@ describe('Server connection upgrade', () => {
     strictEqual(message, 'ws response');
   });
 
+  it('should not crash on malformed Cookie header during WebSocket upgrade', async () => {
+    const message = await new Promise<string>((resolve, reject) => {
+      const client = new WebSocket(`ws://localhost:${port}/ws`, {
+        headers: {
+          Cookie: 'bad=%E0%A4%A'
+        }
+      });
+
+      client.on('open', () => {
+        client.send('ping');
+      });
+      client.on('message', (data) => {
+        client.close();
+        resolve(data.toString());
+      });
+      client.on('error', reject);
+    });
+
+    strictEqual(message, 'ws response');
+  });
+
+  it('should not crash on malformed JSON or XML WebSocket messages', async () => {
+    const sendAndReceive = (contentType: string, payload: string) =>
+      new Promise<string>((resolve, reject) => {
+        const client = new WebSocket(`ws://localhost:${port}/ws`, {
+          headers: {
+            'Content-Type': contentType
+          }
+        });
+
+        client.on('open', () => {
+          client.send(payload);
+        });
+        client.on('message', (data) => {
+          client.close();
+          resolve(data.toString());
+        });
+        client.on('error', reject);
+      });
+
+    strictEqual(
+      await sendAndReceive('application/json', '{invalid'),
+      'ws response'
+    );
+    strictEqual(
+      await sendAndReceive('application/xml', '<a></b>'),
+      'ws response'
+    );
+  });
+
   after(() => {
     server.stop();
   });

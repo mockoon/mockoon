@@ -13,6 +13,7 @@ import {
   fullTextSearch,
   getValueFromPath,
   isSafeJSONPath,
+  parseWebSocketMessage,
   ToBase64,
   ToBase64URL
 } from '../../src/libs/utils';
@@ -687,6 +688,38 @@ describe('Utils', () => {
       appendField(store, null as any, 'value');
 
       deepStrictEqual(store, {});
+    });
+  });
+
+  describe('parseWebSocketMessage', () => {
+    it('should parse valid JSON and XML messages', () => {
+      deepStrictEqual(
+        parseWebSocketMessage('{"ok":true}', {
+          headers: { 'content-type': 'application/json' }
+        } as any),
+        { ok: true }
+      );
+      deepStrictEqual(
+        parseWebSocketMessage('<a>1</a>', {
+          headers: { 'content-type': 'application/xml' }
+        } as any),
+        { a: { _text: '1' } }
+      );
+    });
+
+    it('should return raw message when JSON or XML is malformed', () => {
+      strictEqual(
+        parseWebSocketMessage('{invalid', {
+          headers: { 'content-type': 'application/json' }
+        } as any),
+        '{invalid'
+      );
+      strictEqual(
+        parseWebSocketMessage('<a></b>', {
+          headers: { 'content-type': 'application/xml' }
+        } as any),
+        '<a></b>'
+      );
     });
   });
 });

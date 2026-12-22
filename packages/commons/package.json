@@ -1,7 +1,7 @@
 {
   "name": "@mockoon/commons",
   "description": "Mockoon's commons library. Used in Mockoon desktop application and CLI.",
-  "version": "9.11.0",
+  "version": "9.12.0",
   "author": {
     "name": "Mockoon (1kB SARL-S)",
     "email": "team@mockoon.com",
@@ -38,6 +38,6 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "openapi-types": "12.1.3"
+    "openapi-types": "13.1.1"
   }
 }

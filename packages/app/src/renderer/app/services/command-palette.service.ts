@@ -1,6 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { Plans } from '@mockoon/cloud';
-import { Route, RouteType } from '@mockoon/commons';
+import { escapeHtml, Route, RouteType } from '@mockoon/commons';
 import { Observable, from, map } from 'rxjs';
 import { CharCode } from 'src/renderer/app/enums/charcode.enum';
 import { buildFullPath } from 'src/renderer/app/libs/utils.lib';
@@ -299,15 +299,15 @@ export class CommandPaletteService {
       );
 
       highlightedText +=
-        splitAtPos.substring(0, splitAtPos.length - 1) +
+        escapeHtml(splitAtPos.substring(0, splitAtPos.length - 1)) +
         '<span class="text-primary fw-bold">' +
-        splitAtPos.charAt(splitAtPos.length - 1) +
+        escapeHtml(splitAtPos.charAt(splitAtPos.length - 1)) +
         '</span>';
 
       previousPart = text.slice(position + 1);
 
       if (positionIndex === positions.length - 1) {
-        highlightedText += previousPart;
+        highlightedText += escapeHtml(previousPart);
       }
     });
 

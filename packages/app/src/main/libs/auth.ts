@@ -4,7 +4,9 @@ import { shell } from 'electron';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { Config } from 'src/main/config';
+import { logError } from 'src/main/libs/logs';
 import { getMainWindow } from 'src/main/libs/main-window';
+import { parseAllowedExternalUrl } from 'src/main/libs/security';
 import { parse as urlParse } from 'url';
 
 let server: Server | undefined;
@@ -57,6 +59,16 @@ export function stopAuthCallbackServer() {
  * and send the token to the renderer process
  */
 export const startAuthCallbackServer = async (loginURL?: string) => {
+  const targetUrl = parseAllowedExternalUrl(loginURL || Config.loginURL, {
+    requireHttpsExceptLoopback: true
+  });
+
+  if (!targetUrl) {
+    logError(`Blocked auth flow with unsafe login URL: ${loginURL}`);
+
+    return;
+  }
+
   // Close the server if already started
   stopAuthCallbackServer();
 
@@ -101,7 +113,6 @@ export const startAuthCallbackServer = async (loginURL?: string) => {
       return;
     }
 
-    const targetUrl = new URL(loginURL || Config.loginURL);
     targetUrl.searchParams.set(
       'appRedirect',
       `http://127.0.0.1:${(server.address() as AddressInfo).port}`
