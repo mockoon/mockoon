@@ -84,7 +84,7 @@
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-prettier": "5.5.7",
-    "glob": "15.0.9",
+    "glob": "15.0.14",
     "glob-bin": "2.0.0",
     "prettier": "3.10.3",
     "prettier-plugin-organize-imports": "4.3.0",
