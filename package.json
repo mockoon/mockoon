@@ -78,7 +78,7 @@
   ],
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@stylistic/eslint-plugin": "6.1.0",
+    "@stylistic/eslint-plugin": "6.1.1",
     "@types/node": "26.6.12",
     "concurrently": "10.1.0",
     "eslint": "10.17.0",
